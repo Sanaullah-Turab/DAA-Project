@@ -1,0 +1,17 @@
+V,density,E,update_kind,incident,before_minutes,after_minutes,dijkstra_update_answer_ms,floyd_update_answer_ms,speedup_dijkstra_over_floyd
+20,sparse,80,congestion,5,12.52,16.08,0.1430,0.4705,3.29
+20,sparse,80,closure,5,12.52,16.08,0.1467,0.5557,3.79
+20,dense,95,congestion,5,12.52,16.08,0.1152,0.4982,4.33
+20,dense,95,closure,5,12.52,16.08,0.2725,0.7517,2.76
+50,sparse,200,congestion,5,45.14,55.01,0.2450,4.9800,20.32
+50,sparse,200,closure,5,45.14,55.01,0.2965,4.9937,16.84
+50,dense,612,congestion,5,18.25,19.42,0.8211,8.5057,10.36
+50,dense,612,closure,5,18.25,19.42,0.5957,8.2706,13.88
+100,sparse,400,congestion,5,74.09,76.07,0.5485,49.3058,89.89
+100,sparse,400,closure,5,74.09,76.07,0.7640,45.0546,58.98
+100,dense,2475,congestion,5,13.27,15.84,3.7137,67.9389,18.29
+100,dense,2475,closure,5,13.27,15.84,2.9222,76.2652,26.10
+200,sparse,800,congestion,5,68.04,74.85,1.6985,567.3946,334.05
+200,sparse,800,closure,5,68.04,74.85,2.5704,736.8465,286.67
+200,dense,9950,congestion,5,11.89,12.42,10.0748,691.0799,68.60
+200,dense,9950,closure,5,11.89,12.42,12.5515,613.1910,48.85
