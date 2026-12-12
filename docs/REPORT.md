@@ -2,10 +2,8 @@
 
 **Course:** Design and Analysis of Algorithms (BS-AI 5A)
 **Project Type:** Complex Computing Problem (CCP)
-**Institution:** Bahria University, Islamabad Campus
-**Submitted By:**
-- **Sanaullah Turab** (`01-136242-026`)
-- **Uzair Attiq** (`01-136242-029`)
+**Institution:** Bahria University, Islamabad Campus  
+**Submitted By:** Sanaullah Turab (`01-136242-026`), Uzair Attiq (`01-136242-029`)
 
 ---
 
@@ -42,6 +40,7 @@ We derive worst-case time bounds mathematically, compute numerical asymptotic gr
 ### 2.1 Graph Formulation and Metric Separation
 
 A city road network is modeled as a simple directed weighted graph `G = (V, E)`:
+
 - **Vertices (`V`):** Intersections partitioned by semantic role into at least 3 ambulance stations, 2 hospitals, multiple emergency incident locations, and general intersections.
 - **Directed Edges (`E`):** One-way road segments `(u, v)` with no self-loops (`u != v`) and at most one directed edge per ordered pair.
 - **Nonnegative Weights:** Edge weights denote estimated **road-travel time in minutes** (`w >= 0`), strictly separated from **algorithm execution time in milliseconds** measured via `time.perf_counter_ns()`.
@@ -55,6 +54,7 @@ A city road network is modeled as a simple directed weighted graph `G = (V, E)`:
 ### 2.3 Unreachable Destination Handling
 
 Road closures or isolated districts can make an incident or hospital unreachable. Consistent rules are enforced in `src/ambulance_routing/dispatch.py`:
+
 1. **Unreachable Incident:** If no candidate station has a finite directed path to `incident`, dispatch returns `feasible = False`, `status = "unreachable_incident"`, `total_travel_minutes = inf`, and `None` paths.
 2. **Unreachable Hospital:** When hospital transport is required (`require_hospital = True`) and no hospital is reachable from `incident`, dispatch returns `feasible = False`, `status = "unreachable_hospital"`, and `total_travel_minutes = inf`, preserving the first-leg station-to-incident path for operator diagnostics.
 3. **Closed Roads:** Road closures remove `(u, v)` from the active edge set (`close_road`), preserving nonnegative weights rather than assigning negative sentinels.
