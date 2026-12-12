@@ -78,6 +78,17 @@ class TestShortestPathAlgorithms(unittest.TestCase):
         self.assertFalse(verify_path(net, [0, 1], 0, 2, 5.0))
         self.assertFalse(verify_path(net, [0, 1, 2], 0, 2, 4.0))
 
+    def test_rejects_invalid_matrix_shapes_and_nan_weights(self) -> None:
+        with self.assertRaises(ValueError):
+            floyd_warshall([[0.0, 1.0], [1.0]])
+        with self.assertRaises(ValueError):
+            floyd_warshall([[0.0, math.nan], [math.inf, 0.0]])
+        with self.assertRaises(ValueError):
+            dijkstra_sssp([[(1, math.nan)], []], 0)
+        res = floyd_warshall([[0.0, 1.0], [math.inf, 0.0]])
+        with self.assertRaises(ValueError):
+            res.query_distance(0, 5)
+
 
 if __name__ == "__main__":
     unittest.main()
