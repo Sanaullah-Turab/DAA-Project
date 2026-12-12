@@ -163,12 +163,14 @@ All controlled experiments used `seed = 42` on identical generated networks in P
 
 ### 6.1 Required Analysis Table
 
-| Graph Size (`V`) | Sparse `E` | Dense `E` | Dijkstra Proxy (`Sparse / Dense`) | Floyd Proxy | Measured Dijkstra (ms) (`Sparse / Dense`) | Measured Floyd Prep (ms) (`Sparse / Dense`) |
-| ---: | ---: | ---: | :--- | ---: | :--- | :--- |
-| 20 | 80 | 95 | 432.19 / 497.02 | 8,000 | 0.0195 / 0.0223 | 0.4164 / 0.4518 |
-| 50 | 200 | 612 | 1,410.96 / 3,736.23 | 125,000 | 0.0486 / 0.1004 | 4.2647 / 6.6929 |
-| 100 | 400 | 2,475 | 3,321.93 / 17,107.93 | 1,000,000 | 0.1049 / 0.3770 | 54.4637 / 53.1081 |
-| 200 | 800 | 9,950 | 7,643.86 / 77,585.14 | 8,000,000 | 0.2162 / 3.9220 | 299.8558 / 474.5327 |
+| Graph Size (`V`) | Sparse `E` | Dense `E` | Dijkstra Proxy (`Sparse / Dense`) | Floyd Proxy | Measured Dijkstra (ms) (`Sparse / Dense`) | Measured Floyd Prep (ms) (`Sparse / Dense`) | Empirical Break-Even `Q` (`Sparse / Dense`) |
+| ---: | ---: | ---: | :--- | ---: | :--- | :--- | :--- |
+| 20 | 80 | 95 | 432.19 / 497.02 | 8,000 | 0.0195 / 0.0223 | 0.4164 / 0.4518 | 21.4 / 20.3 |
+| 50 | 200 | 612 | 1,410.96 / 3,736.23 | 125,000 | 0.0486 / 0.1004 | 4.2647 / 6.6929 | 87.8 / 66.7 |
+| 100 | 400 | 2,475 | 3,321.93 / 17,107.93 | 1,000,000 | 0.1049 / 0.3770 | 54.4637 / 53.1081 | 519.2 / 140.9 |
+| 200 | 800 | 9,950 | 7,643.86 / 77,585.14 | 8,000,000 | 0.2162 / 3.9220 | 299.8558 / 474.5327 | 1386.9 / 121.0 |
+
+Empirical break-even `Q` is defined as measured Floyd preprocessing runtime (ms) divided by measured single-query Dijkstra runtime (ms), indicating the approximate number of varied-source queries needed to amortize Floyd preprocessing.
 
 ![Single-query Dijkstra vs Floyd-Warshall preprocessing time against V](../results/plots/runtime_vs_v_sparse_dense.png)
 
@@ -211,7 +213,7 @@ If all `Q` requests shared the same single source (e.g., all ambulances dispatch
 
 ### 6.3 Explaining Disagreements with Asymptotic Predictions
 
-1. **Higher Empirical Crossover `Q*` on Larger Graphs:** At `V = 100` dense, the growth proxy crossover is `Q* = 58.45`, predicting Floyd should beat Dijkstra at `Q = 100`. Empirically, Dijkstra still wins (`38.61 ms` vs `54.37 ms`), and at `V = 200` dense (`Q* = 103.11`), Dijkstra beats Floyd by `3.47x` at `Q = 100` (`147.22 ms` vs `510.45 ms`). This occurs because CPython's `heapq` executes heap operations in compiled C (`_heapq`), giving Dijkstra a much smaller constant factor `c_D` than Floyd's `V^3` pure-Python bytecode loop iterations (`c_F >> c_D`).
+1. **Higher Empirical Break-Even `Q` vs Theoretical `Q*`:** Comparing theoretical `Q*` (Section 5.1) against empirical break-even `Q` (Section 6.1) across `V`: at `V = 20`, `18.51 / 16.10` vs `21.4 / 20.3`; at `V = 50`, `88.59 / 33.46` vs `87.8 / 66.7`; at `V = 100`, `301.03 / 58.45` vs `519.2 / 140.9`; and at `V = 200`, `1046.59 / 103.11` vs `1386.9 / 121.0`. The empirical break-even `Q` is consistently larger (with `V = 50` sparse essentially tied within timer noise), which explains why Dijkstra still wins at `Q = 100` on `V = 100` dense (`38.61 ms` vs `54.37 ms`) and `V = 200` dense (`147.22 ms` vs `510.45 ms`) even though `100 > Q*` at `V = 100`. This occurs because CPython's `heapq` executes heap operations in compiled C (`_heapq`), giving Dijkstra a much smaller per-operation constant factor `c_D` than Floyd's `V^3` pure-Python bytecode loop iterations (`c_F >> c_D`).
 2. **Density Dependence in Floyd Preprocessing:** Although asymptotic Floyd is $\Theta(V^3)$ independent of `E`, at `V = 200` sparse Floyd takes `299.86 ms` while dense Floyd takes `474.53 ms`. In sparse graphs, `dist[i][k]` remains `inf` during early `k` rounds, triggering `if math.isinf(dik): continue` and skipping many inner `j` iterations and `next_hop` updates.
 3. **Graph Scale Sensitivity at `V = 20`:** At `V = 20`, single-query Dijkstra takes ~`20 microseconds`, where Python function-call overhead masks the small edge difference (`E = 80` vs `E = 95`).
 
