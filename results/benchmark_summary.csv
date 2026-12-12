@@ -1,0 +1,9 @@
+V,density,E,dijkstra_single_median_ms,floyd_preprocess_median_ms
+20,sparse,80,0.0525,0.4944
+20,dense,95,0.0191,0.6150
+50,sparse,200,0.0467,5.4082
+50,dense,612,0.0880,9.3927
+100,sparse,400,0.0902,44.3167
+100,dense,2475,0.3288,69.4798
+200,sparse,800,0.2010,334.9222
+200,dense,9950,2.9732,1227.9352
