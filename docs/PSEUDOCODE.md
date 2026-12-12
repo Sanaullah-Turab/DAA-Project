@@ -149,6 +149,6 @@ ALGORITHM Dispatch_Ambulance(G, Stations, Hospitals, incident, require_hospital)
 25. IF best_leg2 == INFINITY THEN
 26.     RETURN (UNREACHABLE_HOSPITAL, INFINITY, NULL)
 27. END IF
-28. RETURN (FEASIBLE, best_leg1 + best_leg2,
-            Combine(Path(best_station, incident), Path(incident, best_hospital)))
+28. combined <- Concatenate(Path(best_station, incident), Path(incident, best_hospital))
+29. RETURN (FEASIBLE, best_leg1 + best_leg2, combined)
 ```
