@@ -1,0 +1,226 @@
+{
+  "num_vertices": 12,
+  "nodes": [
+    {
+      "id": 0,
+      "name": "Gulberg Station",
+      "role": "station",
+      "x": 140.0,
+      "y": 160.0
+    },
+    {
+      "id": 1,
+      "name": "Model Town Station",
+      "role": "station",
+      "x": 155.0,
+      "y": 470.0
+    },
+    {
+      "id": 2,
+      "name": "Shadman Station",
+      "role": "station",
+      "x": 490.0,
+      "y": 100.0
+    },
+    {
+      "id": 3,
+      "name": "Services Hospital",
+      "role": "hospital",
+      "x": 860.0,
+      "y": 180.0
+    },
+    {
+      "id": 4,
+      "name": "Jinnah Hospital",
+      "role": "hospital",
+      "x": 850.0,
+      "y": 465.0
+    },
+    {
+      "id": 5,
+      "name": "Liberty Incident",
+      "role": "incident",
+      "x": 520.0,
+      "y": 280.0
+    },
+    {
+      "id": 6,
+      "name": "Thokar Incident",
+      "role": "incident",
+      "x": 345.0,
+      "y": 490.0
+    },
+    {
+      "id": 7,
+      "name": "Mall Road Incident",
+      "role": "incident",
+      "x": 675.0,
+      "y": 130.0
+    },
+    {
+      "id": 8,
+      "name": "Kalma Chowk",
+      "role": "intersection",
+      "x": 335.0,
+      "y": 275.0
+    },
+    {
+      "id": 9,
+      "name": "Canal Bank",
+      "role": "intersection",
+      "x": 495.0,
+      "y": 415.0
+    },
+    {
+      "id": 10,
+      "name": "Mozang Chungi",
+      "role": "intersection",
+      "x": 690.0,
+      "y": 285.0
+    },
+    {
+      "id": 11,
+      "name": "Barkat Market",
+      "role": "intersection",
+      "x": 660.0,
+      "y": 465.0
+    }
+  ],
+  "edges": [
+    {
+      "u": 0,
+      "v": 2,
+      "weight": 7.0
+    },
+    {
+      "u": 0,
+      "v": 8,
+      "weight": 4.0
+    },
+    {
+      "u": 1,
+      "v": 6,
+      "weight": 5.0
+    },
+    {
+      "u": 1,
+      "v": 8,
+      "weight": 8.0
+    },
+    {
+      "u": 2,
+      "v": 7,
+      "weight": 5.0
+    },
+    {
+      "u": 2,
+      "v": 8,
+      "weight": 6.0
+    },
+    {
+      "u": 3,
+      "v": 10,
+      "weight": 5.0
+    },
+    {
+      "u": 4,
+      "v": 11,
+      "weight": 6.0
+    },
+    {
+      "u": 5,
+      "v": 8,
+      "weight": 4.0
+    },
+    {
+      "u": 5,
+      "v": 9,
+      "weight": 4.0
+    },
+    {
+      "u": 5,
+      "v": 10,
+      "weight": 3.0
+    },
+    {
+      "u": 6,
+      "v": 9,
+      "weight": 4.0
+    },
+    {
+      "u": 6,
+      "v": 11,
+      "weight": 7.0
+    },
+    {
+      "u": 7,
+      "v": 2,
+      "weight": 6.0
+    },
+    {
+      "u": 7,
+      "v": 3,
+      "weight": 6.0
+    },
+    {
+      "u": 7,
+      "v": 5,
+      "weight": 5.0
+    },
+    {
+      "u": 8,
+      "v": 5,
+      "weight": 3.0
+    },
+    {
+      "u": 8,
+      "v": 9,
+      "weight": 5.0
+    },
+    {
+      "u": 9,
+      "v": 5,
+      "weight": 4.0
+    },
+    {
+      "u": 9,
+      "v": 6,
+      "weight": 5.0
+    },
+    {
+      "u": 9,
+      "v": 10,
+      "weight": 6.0
+    },
+    {
+      "u": 9,
+      "v": 11,
+      "weight": 4.0
+    },
+    {
+      "u": 10,
+      "v": 3,
+      "weight": 4.0
+    },
+    {
+      "u": 10,
+      "v": 4,
+      "weight": 6.0
+    },
+    {
+      "u": 10,
+      "v": 7,
+      "weight": 5.0
+    },
+    {
+      "u": 11,
+      "v": 4,
+      "weight": 5.0
+    },
+    {
+      "u": 11,
+      "v": 10,
+      "weight": 5.0
+    }
+  ]
+}
