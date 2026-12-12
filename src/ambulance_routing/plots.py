@@ -72,11 +72,12 @@ def _plot_runtime_vs_e(data: BenchmarkReportData, path: Path) -> Path:
     ax.plot(es, d_ms, linewidth=1.2, alpha=0.55)
     ax.plot(es, f_ms, linewidth=1.2, alpha=0.55)
     for r in rows:
+        offset_y = -12 if r.density == "dense" else 7
         ax.annotate(
             f"V={r.num_vertices} ({r.density[0].upper()})",
             (r.num_edges, r.dijkstra_single_median_ms),
             textcoords="offset points",
-            xytext=(0, 7),
+            xytext=(0, offset_y),
             ha="center",
             fontsize=7.5,
         )
