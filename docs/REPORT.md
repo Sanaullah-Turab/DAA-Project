@@ -86,6 +86,104 @@ Road closures or isolated districts can make an incident or hospital unreachable
 
 Both algorithms reconstruct full vertex paths and are verified by `verify_path()` in `src/ambulance_routing/algorithms.py`, validating endpoints, edge membership, and edge-weight sums against reported travel minutes (`abs_tol = 1e-9`). All 21 unit and integration tests across `tests/` (`test_graph.py`, `test_algorithms.py`, `test_dispatch.py`, `test_complexity.py`, `test_city_demo.py`, `test_ui.py`) pass, including exhaustive all-pairs cross-checks between Dijkstra and Floyd-Warshall. Formal pseudocode is provided in `docs/PSEUDOCODE.md`.
 
+### 3.4 Annotated Code Walkthrough
+
+#### Heap-Based Dijkstra (`src/ambulance_routing/algorithms.py`, L75-L107)
+
+```python
+def dijkstra_sssp(
+    adj_list: list[list[tuple[int, float]]],
+    source: int,
+    target: int | None = None,
+) -> DijkstraResult:
+    """Compute single-source shortest paths using an adjacency list and binary min-heap."""
+    n = len(adj_list)
+    if not (0 <= source < n):
+        raise ValueError(f"Source vertex {source} out of range [0, {n - 1}].")
+    if target is not None and not (0 <= target < n):
+        raise ValueError(f"Target vertex {target} out of range [0, {n - 1}].")
+
+    dist = [math.inf] * n
+    parents: list[int | None] = [None] * n
+    dist[source] = 0.0
+    heap: list[tuple[float, int]] = [(0.0, source)]
+
+    while heap:
+        current_dist, u = heapq.heappop(heap)
+        if current_dist > dist[u]:
+            continue
+        if target is not None and u == target:
+            break
+        for v, weight in adj_list[u]:
+            if not math.isfinite(weight) or weight < 0.0:
+                raise ValueError(f"Dijkstra requires finite nonnegative edge weights, got {weight}.")
+            candidate = current_dist + weight
+            if candidate < dist[v]:
+                dist[v] = candidate
+                parents[v] = u
+                heapq.heappush(heap, (candidate, v))
+
+    return DijkstraResult(source=source, distances=dist, parents=parents)
+```
+
+1. **L81-L90 (Bounds Check and Initialization):** Validates `source`/`target`, allocates `dist` (filled with `math.inf`, `0.0` at `source`) and `parents`, and initializes `heap` with `(0.0, source)`. Corresponds to the $\Theta(V)$ initialization term and $O(1)$ initial push in Section 4.2 step 1.
+2. **L92-L95 (Heap Pop and Lazy-Deletion Skip):** Extracts the minimum pair `(current_dist, u)` in $O(\log H) = O(\log V)$ time (`L93`). If `current_dist > dist[u]` (`L94-L95`), `u` was already settled at a strictly smaller distance, so the stale heap entry is discarded without scanning `adj_list[u]`. Corresponds to the $O(E \log V)$ total heap-pop bound in Section 4.2 steps 3-4.
+3. **L96-L97 (Optional Target Early Exit):** Terminates early if a single `target` was requested and `u == target` is popped at its optimal distance; worst-case asymptotic complexity remains $O((V + E)\log V)$ when `target` is `None` or settled last.
+4. **L98-L101 (Neighbor Scan and Relaxation Test):** Iterates over outgoing edges `(v, weight)` of `u` once per settled vertex and validates nonnegative finite weights. Across all settled vertices, total loop executions are bounded by $\sum_{u \in V} \deg^+(u) \le E$, corresponding to Section 4.2 step 2.
+5. **L102-L105 (Distance Update and Heap Push):** Whenever `candidate < dist[v]`, updates `dist[v]`, sets `parents[v] = u`, and pushes `(candidate, v)` onto the binary min-heap in $O(\log V)$ time. At most $E$ pushes occur, yielding the $O(E \log V)$ push term and combined $O((V + E)\log V)$ bound in Section 4.2 step 4.
+
+#### Floyd-Warshall (`src/ambulance_routing/algorithms.py`, L110-L145)
+
+```python
+def floyd_warshall(adj_matrix: list[list[float]]) -> FloydResult:
+    """Compute all-pairs shortest paths via Floyd-Warshall dynamic programming."""
+    n = len(adj_matrix)
+    if any(len(row) != n for row in adj_matrix):
+        raise ValueError("Adjacency matrix must be square (V x V).")
+    dist = [row[:] for row in adj_matrix]
+    next_hop: list[list[int | None]] = [[None] * n for _ in range(n)]
+
+    for i in range(n):
+        for j in range(n):
+            if math.isnan(dist[i][j]):
+                raise ValueError(f"Edge ({i}, {j}) weight cannot be NaN.")
+            if i == j:
+                dist[i][j] = 0.0
+                next_hop[i][j] = i
+            elif not math.isinf(dist[i][j]):
+                if dist[i][j] < 0.0:
+                    raise ValueError(f"Edge ({i}, {j}) has negative weight {dist[i][j]}.")
+                next_hop[i][j] = j
+
+    for k in range(n):
+        dist_k = dist[k]
+        for i in range(n):
+            dist_i = dist[i]
+            dik = dist_i[k]
+            if math.isinf(dik):
+                continue
+            next_i = next_hop[i]
+            next_ik = next_i[k]
+            for j in range(n):
+                candidate = dik + dist_k[j]
+                if candidate < dist_i[j]:
+                    dist_i[j] = candidate
+                    next_i[j] = next_ik
+
+    return FloydResult(distances=dist, next_hop=next_hop)
+```
+
+1. **L112-L116 (Matrix Validation and Allocation):** Verifies `adj_matrix` is `V x V`, copies `dist`, and allocates `next_hop`. Part of the $\Theta(V^2)$ initialization term in Section 4.3 step 1.
+2. **L118-L128 (Base-Case Table Setup):** Double loop over `(i, j)` validates against `NaN` or negative weights, sets self-distances to `0.0` (`next_hop[i][i] = i`), and sets `next_hop[i][j] = j` for direct edges. Completes the $\Theta(V^2)$ initialization term in Section 4.3 step 1.
+3. **L130-L134 (Outer `k` and Middle `i` Loops):** Iterates intermediate vertex `k` and source `i` across `0..n-1` (`V^2` outer pairs), caching row references `dist_k`, `dist_i`, and `dik`. Forms the outer two factors of the $\Theta(V^3)$ triple loop in Section 4.3 step 2.
+4. **L135-L136 (`inf` Skip Guard):** Skips the inner `j` loop whenever `dik` is infinite, since `inf + dist_k[j]` cannot improve `dist_i[j]` under nonnegative weights. Saves inner iterations in early `k` rounds while remaining $\Theta(V^3)$ worst-case once pairs become finite (Section 4.3 step 2).
+5. **L137-L143 (Inner `j` Relaxation and `next_hop` Update):** Iterates `j` across `0..n-1` (`V` steps), checking `dik + dist_k[j] < dist_i[j]` in $O(1)$ and updating both `dist_i[j]` and `next_i[j] = next_ik` to preserve shortest-path reconstruction. Accounts for the innermost $V$ factor of $\Theta(V^3)$ in Section 4.3 step 2.
+
+#### Dispatch Wrapper Comparison (`src/ambulance_routing/dispatch.py`, L119-L273)
+
+- **`dispatch_with_dijkstra` (`L119-L200`):** Loops `for s in candidate_stations` (`L142-L148`) calling `dijkstra_sssp(graph_adj, s, target=target_arg)` once per candidate station (3 calls when `station=None`) to select the closest station, then executes one more `dijkstra_sssp(graph_adj, incident, target=hospital)` (`L169`) to choose the closest hospital (`4` SSSP searches total), followed by `reconstruct_path`.
+- **`dispatch_with_floyd` (`L203-L273`):** Executes no graph searches at dispatch time. It scans candidate stations via `floyd_result.query_distance(s, incident)` (`L222-L226`) and hospitals via `floyd_result.query_distance(incident, h)` (`L249-L253`), performing only $O(1)$ matrix lookups and `O(L)` `reconstruct_path` calls against the precomputed `O(V^3)` table.
+
 ---
 
 ## 4. Mathematical Time-Complexity Derivation (CLO 2; WP-3)
