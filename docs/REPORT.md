@@ -84,7 +84,7 @@ Road closures or isolated districts can make an incident or hospital unreachable
 
 ### 3.3 Path Verification and Automated Testing
 
-Both algorithms reconstruct full vertex paths and are verified by `verify_path()` in `src/ambulance_routing/algorithms.py`, validating endpoints, edge membership, and edge-weight sums against reported travel minutes (`abs_tol = 1e-9`). All 19 unit and integration tests across `tests/` (`test_graph.py`, `test_algorithms.py`, `test_dispatch.py`, `test_complexity.py`, `test_city_demo.py`, `test_ui.py`) pass, including exhaustive all-pairs cross-checks between Dijkstra and Floyd-Warshall. Formal pseudocode is provided in `docs/PSEUDOCODE.md`.
+Both algorithms reconstruct full vertex paths and are verified by `verify_path()` in `src/ambulance_routing/algorithms.py`, validating endpoints, edge membership, and edge-weight sums against reported travel minutes (`abs_tol = 1e-9`). All 21 unit and integration tests across `tests/` (`test_graph.py`, `test_algorithms.py`, `test_dispatch.py`, `test_complexity.py`, `test_city_demo.py`, `test_ui.py`) pass, including exhaustive all-pairs cross-checks between Dijkstra and Floyd-Warshall. Formal pseudocode is provided in `docs/PSEUDOCODE.md`.
 
 ---
 
