@@ -1,19 +1,39 @@
 # Emergency Ambulance Route Optimization: Time-Complexity Analysis of Shortest-Path Algorithms
 
 **Course:** Design and Analysis of Algorithms (BS-AI 5A)
+**Project Type:** Complex Computing Problem (CCP)
 **Institution:** Bahria University, Islamabad Campus
-**Deliverable:** Complex Computing Problem (CCP) Report
+**Submitted By:**
+- **Sanaullah Turab** (`01-136242-026`)
+- **Uzair Attiq** (`01-136242-029`)
 
 ---
 
-## 1. Course Learning Outcomes (CLOs) and Complex Problem Mapping
+## Executive Summary
 
-| CLO / WP | Assessment Focus | Project Evidence |
+Emergency medical dispatch requires computing fast, reliable routes across a city road network under changing traffic conditions and road closures. This project models an urban road network as a directed weighted graph `G = (V, E)` with nonnegative travel-time weights (in minutes) and evaluates two classical shortest-path algorithms: **Dijkstra's greedy single-source shortest-path algorithm** (using an adjacency list and binary min-heap) and the **Floyd-Warshall dynamic-programming all-pairs shortest-path algorithm**.
+
+We derive worst-case time bounds mathematically, compute numerical asymptotic growth proxies across `V in {20, 50, 100, 200}` for sparse (`E = 4V`) and denser (`E = floor(V(V-1)/4)`) topologies, and benchmark median execution times across varied-source query volumes `Q in {1, 10, 100}` and dynamic road updates. Both theoretical and empirical evidence show that heap-based Dijkstra dominates single emergency calls (`9.73x to 375.82x` faster end-to-end at `Q = 1`) and dynamic traffic/closure scenarios (`3.58x to 242.25x` faster update-to-answer time), whereas Floyd-Warshall becomes competitive only on small, static networks once varied-source query volume `Q` exceeds the empirical break-even point.
+
+---
+
+## 1. Course Learning Outcomes (CLOs), Objectives, and WP Mapping
+
+### 1.1 Project Objectives and Significance
+
+1. Model a multi-station, multi-hospital city road network as a directed weighted graph with strict separation between **road-travel time (minutes)** and **algorithm computation time (milliseconds)**.
+2. Implement syllabus-aligned greedy (Dijkstra) and dynamic-programming (Floyd-Warshall) shortest-path algorithms with explicit path reconstruction and route verification.
+3. Derive worst-case asymptotic bounds from loop and heap operations, calculate illustrative growth proxies, and compare them against controlled empirical median timings across `V`, `E`, and `Q`.
+4. Evaluate real-world dispatch trade-offs under congestion spikes, road closures, and unreachable destinations, and provide an interactive local web interface (`ambulance-sim ui`) for live demonstration.
+
+### 1.2 CLO and Complex Problem Alignment
+
+| CLO / WP | Official Assessment Focus | Project Evidence |
 | :--- | :--- | :--- |
-| **CLO 1 (C2, PLO 2)** | Explain greedy vs dynamic-programming paradigms and graph modeling | Directed road-network formulation, representation trade-offs, and paradigm comparison in `src/ambulance_routing/` |
-| **CLO 2 (C4, PLO 3)** | Derive and compare time complexity mathematically and numerically | Loop-level derivations, numerical growth proxy tables (`complexity.py`), and divergence analysis |
-| **CLO 3 (C6, PLO 4)** | Design routing workflows, implement algorithms, and benchmark empirically | Heap-based Dijkstra, Floyd-Warshall, two-leg ambulance dispatch simulator, unit tests, and median benchmarks |
-| **WP-1, WP-2, WP-3** | Depth of knowledge, conflicting requirements, and scaling analysis | Trade-off evaluation across graph size `V`, density `E`, query volume `Q`, and dynamic updates |
+| **CLO 1 (C2, PLO 2)** | Explain greedy vs dynamic-programming approaches and graph modeling | Directed road-network model, representation analysis, and paradigm comparison |
+| **CLO 2 (C4, PLO 3)** | Assess time complexity: derive and compare running times | Loop-level derivations, numerical growth proxy tables (`complexity.py`), and divergence analysis |
+| **CLO 3 (C6, PLO 4)** | Design routing workflows, implement algorithms, and compare execution times | Heap-based Dijkstra, Floyd-Warshall, two-leg dispatch simulator, automated unit tests, and median benchmarks |
+| **WP-1, WP-2, WP-3** | Depth of knowledge, conflicting requirements, and scaling analysis | Trade-off evaluation across graph size `V`, density `E`, query volume `Q`, and dynamic road updates |
 
 ---
 
@@ -22,84 +42,94 @@
 ### 2.1 Graph Formulation and Metric Separation
 
 A city road network is modeled as a simple directed weighted graph `G = (V, E)`:
-- **Vertices (`V`):** Road intersections partitioned by semantic role into at least 3 ambulance stations (`Station-1` .. `Station-3`), 2 hospitals (`Hospital-1` .. `Hospital-2`), multiple emergency incident locations (`Incident-1` .. `Incident-4`), and general intersections (`Intersection-*`).
+- **Vertices (`V`):** Intersections partitioned by semantic role into at least 3 ambulance stations, 2 hospitals, multiple emergency incident locations, and general intersections.
 - **Directed Edges (`E`):** One-way road segments `(u, v)` with no self-loops (`u != v`) and at most one directed edge per ordered pair.
-- **Nonnegative Weights:** Edge weights represent estimated **road-travel time in minutes** (`w >= 0`), strictly separated from **algorithm execution time in milliseconds** measured via `time.perf_counter_ns()`.
-- **Reproducible Generator:** `generate_road_network()` in [graph.py](file:///home/sanaullah/University-Stuff/DAA-Project/src/ambulance_routing/graph.py) uses an isolated `random.Random(seed)` instance. To ensure valid shortest-path comparisons across all pairs on benchmark graphs, a shuffled directed Hamiltonian cycle (`V` edges) establishes baseline reachability, and the remaining `E - V` distinct directed edges are sampled uniformly with travel times rounded to two decimal places in `[1.0, 25.0]` minutes. A reproducible sample city network (`V = 20, E = 80, seed = 42`) is saved in [sample_city_network.json](file:///home/sanaullah/University-Stuff/DAA-Project/data/sample_city_network.json).
+- **Nonnegative Weights:** Edge weights denote estimated **road-travel time in minutes** (`w >= 0`), strictly separated from **algorithm execution time in milliseconds** measured via `time.perf_counter_ns()`.
+- **Reproducible Generator:** `generate_road_network()` in `src/ambulance_routing/graph.py` uses a deterministic `random.Random(seed)` instance. To ensure valid shortest-path comparisons across all pairs on synthetic benchmark graphs, a shuffled directed Hamiltonian cycle (`V` edges) establishes baseline reachability, and the remaining `E - V` distinct directed edges are sampled uniformly with travel times in `[1.0, 25.0]` minutes. A 20-vertex reproducible benchmark sample (`seed = 42`) is stored in `data/sample_city_network.json`, and an original 12-landmark Lahore Metro demonstration network is stored in `data/lahore_emergency_network.json`.
 
 ### 2.2 Graph Representation Choices and Runtime Impact
 
-- **Adjacency List (used by Dijkstra):** Implemented as `list[list[tuple[int, float]]]` occupying `O(V + E)` space. Extracting vertex `u` from the min-heap only iterates over outgoing edges of `u` in `O(deg+(u))` time rather than scanning all `V` columns, which is essential to achieve `O((V + E) log V)` on sparse road networks (`E = 4V`).
-- **Adjacency Matrix (used by Floyd-Warshall):** Implemented as an `V x V` float table occupying `O(V^2)` space (`0.0` on diagonal, `inf` where absent). Floyd-Warshall performs `V^3` accesses to `dist[i][k]` and `dist[k][j]`; contiguous `O(1)` indexing avoids adjacency-list linear scans inside the inner loop.
+- **Adjacency List (Dijkstra):** Stored as `list[list[tuple[int, float]]]` using `O(V + E)` space. When vertex `u` is settled from the min-heap, Dijkstra inspects only the `deg+(u)` actual outgoing neighbors of `u` instead of scanning `V` columns, which is necessary to achieve `O((V + E) log V)` on sparse networks (`E = 4V`).
+- **Adjacency Matrix (Floyd-Warshall):** Stored as a `V x V` float table (`0.0` on diagonal, `inf` where absent) using `O(V^2)` space. Floyd-Warshall performs `V^3` lookups of `dist[i][k]` and `dist[k][j]`, where `O(1)` random array indexing avoids neighbor-list scanning inside the inner loop.
 
 ### 2.3 Unreachable Destination Handling
 
-Real road closures or disconnected districts can isolate an incident or hospital. Consistent rules are enforced in [dispatch.py](file:///home/sanaullah/University-Stuff/DAA-Project/src/ambulance_routing/dispatch.py):
-1. **Unreachable Incident:** If no candidate station has a finite path to `incident`, dispatch returns `feasible = False`, `status = "unreachable_incident"`, `total_travel_minutes = inf`, and `None` paths.
-2. **Unreachable Hospital:** When hospital transport is required (`require_hospital = True`) and no hospital is reachable from `incident`, dispatch returns `feasible = False`, `status = "unreachable_hospital"`, `total_travel_minutes = inf`, preserving the first-leg arrival time for operator visibility while rejecting complete two-leg routing.
-3. **Closed Roads:** Road closures physically remove `(u, v)` from the edge map (`close_road`), keeping all remaining weights nonnegative rather than introducing negative sentinel values.
+Road closures or isolated districts can make an incident or hospital unreachable. Consistent rules are enforced in `src/ambulance_routing/dispatch.py`:
+1. **Unreachable Incident:** If no candidate station has a finite directed path to `incident`, dispatch returns `feasible = False`, `status = "unreachable_incident"`, `total_travel_minutes = inf`, and `None` paths.
+2. **Unreachable Hospital:** When hospital transport is required (`require_hospital = True`) and no hospital is reachable from `incident`, dispatch returns `feasible = False`, `status = "unreachable_hospital"`, and `total_travel_minutes = inf`, preserving the first-leg station-to-incident path for operator diagnostics.
+3. **Closed Roads:** Road closures remove `(u, v)` from the active edge set (`close_road`), preserving nonnegative weights rather than assigning negative sentinels.
 
 ---
 
-## 3. Algorithm Implementations and Correctness Verification (CLO 1, CLO 3; WP-1)
+## 3. Algorithm Design, Comparison, and Verification (CLO 1, CLO 3; WP-1)
 
-### 3.1 Greedy vs Dynamic Programming Paradigms
+### 3.1 Greedy vs Dynamic-Programming Paradigms
 
-- **Dijkstra (Greedy Single-Source Shortest Path):** Maintains tentative upper bounds `dist[v]` and greedily settles the unsettled vertex `u` with minimum `dist[u]` via a binary min-heap (`heapq`). Because all edge weights are nonnegative, settling `u` guarantees `dist[u]` is final since any future detour through unsettled vertices has nonnegative additional cost. Lazy deletion (`if current_dist > dist[u]: continue`) avoids needing a decrease-key heap index map.
-- **Floyd-Warshall (Dynamic Programming All-Pairs Shortest Path):** Computes `dist[i][j]` iteratively across intermediate vertex prefixes `{0, ..., k}` using the recurrence:
-  `dist_k[i][j] = min(dist_{k-1}[i][j], dist_{k-1}[i][k] + dist_{k-1}[k][j])`.
-  A companion `next_hop[i][j]` matrix tracks the first hop after `i` on the shortest path to `j`, enabling `O(L)` path reconstruction for a path of `L` edges.
-- **Dynamic Invalidation Rule:** Floyd-Warshall does **not** automatically adapt to weight increases or road closures. Any modification to `G` invalidates the precomputed `dist` and `next_hop` matrices, requiring recomputation before answering new queries.
+- **Dijkstra (Greedy Single-Source Shortest Path):** Maintains tentative upper bounds `dist[v]` and greedily settles the unsettled vertex `u` with minimum `dist[u]` via a binary min-heap (`heapq`). Nonnegative edge weights guarantee that once `u` is popped at minimum distance, no future detour can reduce `dist[u]`. Lazy deletion (`if current_dist > dist[u]: continue`) avoids maintaining decrease-key heap pointers.
+- **Floyd-Warshall (Dynamic Programming All-Pairs Shortest Path):** Computes shortest distances iteratively over allowed intermediate vertex sets `{0, ..., k}` using `dist_k[i][j] = min(dist_{k-1}[i][j], dist_{k-1}[i][k] + dist_{k-1}[k][j])`, paired with a `next_hop[i][j]` table for `O(L)` path reconstruction.
+- **Dynamic Invalidation Rule:** Floyd-Warshall does **not** compute updated routes for free when an edge weight increases or a road closes; any network mutation invalidates the DP table and requires recomputation.
 
-### 3.2 Path Verification and Automated Testing
+### 3.2 Side-by-Side Feature and Complexity Summary
 
-Both algorithms reconstruct explicit vertex sequences and are validated by `verify_path()` in [algorithms.py](file:///home/sanaullah/University-Stuff/DAA-Project/src/ambulance_routing/algorithms.py), checking endpoint matching, edge existence in `G`, and edge-weight summation against reported travel minutes (`abs_tol = 1e-9`). All 15 unit tests in `tests/` (`test_graph.py`, `test_algorithms.py`, `test_dispatch.py`, `test_complexity.py`) pass, including exhaustive all-pairs cross-checks between Dijkstra and Floyd-Warshall on sparse and dense networks. Formal pseudocode is provided in [PSEUDOCODE.md](file:///home/sanaullah/University-Stuff/DAA-Project/docs/PSEUDOCODE.md).
+| Attribute | Dijkstra (Adjacency List + Binary Min-Heap) | Floyd-Warshall (DP Matrices) |
+| :--- | :--- | :--- |
+| **Design Paradigm** | Greedy | Dynamic Programming |
+| **Scope** | Single-source shortest paths (SSSP) | All-pairs shortest paths (APSP) |
+| **Time Complexity (1 Query)** | `O((V + E) log V)` | `O(V^3)` preprocessing + `O(1)` distance lookup |
+| **Time Complexity (`Q` Sources)** | `O(Q(V + E) log V)` | `O(V^3 + Q)` (distances) or `O(V^3 + Q L)` (with paths) |
+| **Space Complexity** | `O(V + E)` | `O(V^2)` |
+| **Road Weight Constraint** | Nonnegative weights (`w >= 0`) | No negative cycles (`w >= 0` in this model) |
+| **Traffic / Closure Update** | Re-run query on updated adjacency list | Full `O(V^3)` matrix recomputation required |
+| **Best Workload** | Single calls, sparse graphs, dynamic updates | Very high query volume `Q` on small static networks |
+
+### 3.3 Path Verification and Automated Testing
+
+Both algorithms reconstruct full vertex paths and are verified by `verify_path()` in `src/ambulance_routing/algorithms.py`, validating endpoints, edge membership, and edge-weight sums against reported travel minutes (`abs_tol = 1e-9`). All 19 unit and integration tests across `tests/` (`test_graph.py`, `test_algorithms.py`, `test_dispatch.py`, `test_complexity.py`, `test_city_demo.py`, `test_ui.py`) pass, including exhaustive all-pairs cross-checks between Dijkstra and Floyd-Warshall. Formal pseudocode is provided in `docs/PSEUDOCODE.md`.
 
 ---
 
 ## 4. Mathematical Time-Complexity Derivation (CLO 2; WP-3)
 
-### 4.1 Assumptions
+### 4.1 Model Assumptions
 
 1. Simple directed graph `G = (V, E)` with `0 <= E <= V(V - 1)` and finite nonnegative edge weights `w(u, v) >= 0`.
-2. Word-RAM computation model where arithmetic, comparison, and array indexing take `O(1)` time.
-3. Binary min-heap implemented with lazy deletion (standard `heapq` pattern), without decrease-key pointers.
+2. Word-RAM model where arithmetic, comparisons, and array indexing execute in `O(1)` time.
+3. Binary min-heap with lazy deletion (`heapq`), avoiding separate decrease-key index structures.
 
 ### 4.2 Heap-Based Dijkstra Derivation
 
-1. **Initialization:** Allocating and filling `dist[0..V-1]` and `parents[0..V-1]` requires `Theta(V)` operations. Pushing `(0, source)` takes `O(1)`.
-2. **Relaxation and Heap Operations:** Each vertex `u` is accepted (not skipped by `current_dist > dist[u]`) at most once. When accepted, its outgoing adjacency list `adj_list[u]` is scanned, visiting `deg+(u)` edges. Across all accepted vertices, total edge inspections equal `sum(deg+(u)) <= E`.
-3. **Heap Size Bound:** Each successful relaxation pushes one `(candidate, v)` pair onto the heap, so total pushes are at most `1 + E`. Hence heap size `H <= E + 1 <= V^2`, meaning each `heappush` and `heappop` costs `O(log H) = O(log(V^2)) = O(log V)`.
-4. **Total Pops:** Since every pushed item is popped at most once before termination, total `heappop` calls are at most `E + 1`, taking `O(E log V)`. Combining initialization `Theta(V)`, pops `O(E log V)`, and pushes `O(E log V)` gives worst-case single-source runtime:
-   $$T_{\text{Dijkstra}}(V, E) = O((V + E) \log V)$$
-5. **Multiple Different-Source Queries (`Q`):** When `Q` dispatch requests originate from distinct sources, each call executes independently (assuming no single-source cache hits):
-   $$T_{\text{Dijkstra}}(Q, V, E) = O(Q(V + E) \log V)$$
-6. **Density Regimes:**
-   - Sparse (`E = 4V = Theta(V)`): `O(Q V log V)`.
-   - Dense (`E = floor(V(V - 1)/4) = Theta(V^2)`): `O(Q V^2 log V)`.
+1. **Initialization:** Allocating `dist[0..V-1]` and `parents[0..V-1]` takes $\Theta(V)$ operations; pushing `(0, source)` takes $O(1)$.
+2. **Edge Relaxations:** Each vertex `u` is settled (accepted without skipping stale entries) at most once. When accepted, its outgoing list `adj_list[u]` is scanned, visiting $\deg^+(u)$ edges. Across all settled vertices, total edge inspections equal $\sum_{u \in V} \deg^+(u) \le E$.
+3. **Heap Size and Operations:** Each successful relaxation inserts one `(candidate, v)` tuple, so at most $E + 1$ tuples enter the heap. Because $H \le E + 1 \le V^2$, each `heappush` and `heappop` costs $O(\log H) = O(\log(V^2)) = O(\log V)$.
+4. **Total Bound:** Combining $\Theta(V)$ initialization, at most $E + 1$ pops at $O(\log V)$ each, and at most $E$ pushes at $O(\log V)$ each yields:
+   $$T_{\text{Dijkstra}}(V, E) = O((V + E)\log V)$$
+5. **Repeated `Q` Varied-Source Queries:** For `Q` dispatch calls originating from distinct sources (without single-source caching):
+   $$T_{\text{Dijkstra}}(Q, V, E) = O(Q(V + E)\log V)$$
+   - Sparse graphs ($E = 4V = \Theta(V)$): $O(Q V \log V)$.
+   - Dense graphs ($E = \lfloor V(V-1)/4 \rfloor = \Theta(V^2)$): $O(Q V^2 \log V)$.
 
 ### 4.3 Floyd-Warshall Derivation
 
-1. **Initialization:** Copying the `V x V` adjacency matrix and initializing `next_hop[0..V-1][0..V-1]` requires `Theta(V^2)` operations.
-2. **Triple Nested DP Loop:** The outer loop runs `k = 0 .. V - 1` (`V` iterations), the middle loop runs `i = 0 .. V - 1` (`V` iterations), and on connected graphs where `dist[i][k]` is finite, the inner loop runs `j = 0 .. V - 1` (`V` iterations). Each inner step performs one addition, one comparison, and at most two `O(1)` table writes. Total DP work is:
+1. **Initialization:** Copying the `V x V` adjacency matrix and initializing `next_hop` requires $\Theta(V^2)$ operations.
+2. **Triple Nested DP Loop:** The outer loop executes `V` iterations (`k`), the middle loop executes `V` iterations (`i`), and on connected graphs where `dist[i][k]` is finite, the inner loop executes `V` iterations (`j`) of $O(1)$ work. Thus preprocessing complexity is:
    $$T_{\text{Floyd-Prep}}(V) = \Theta(V^2) + \Theta(V^3) = \Theta(V^3)$$
-3. **Query Lookup (`Q`):** Once preprocessed, distance lookup `dist[u][v]` takes `O(1)` time regardless of `u` or `v`. For `Q` distance queries (excluding path-output length):
+3. **Query Lookups (`Q`):** Distance lookup `dist[u][v]` takes $O(1)$ time. For `Q` lookups (excluding path-output length):
    $$T_{\text{Floyd-Total}}(Q, V) = O(V^3 + Q)$$
-   When reconstructing paths of average hop length `L <= V`, total lookup plus reconstruction takes `O(V^3 + Q L)`.
+   When reconstructing paths of average length $L \le V$, total lookup plus reconstruction takes $O(V^3 + QL)$.
 
-### 4.4 Theoretical Break-Even Point
+### 4.4 Theoretical Break-Even Threshold
 
-Asymptotically, Floyd-Warshall becomes preferable to repeated Dijkstra when `Q * (V + E) log2 V > V^3`, giving the crossover query threshold:
-$$Q^* = \frac{V^3}{(V + E) \log_2 V}$$
-For sparse graphs (`E = 4V`), `Q* = Theta(V^2 / log V)`, which grows rapidly with `V`. For dense graphs (`E = Theta(V^2)`), `Q* = Theta(V / log V)`, meaning Floyd amortizes much sooner on dense networks.
+Repeated Dijkstra and Floyd-Warshall cross asymptotically when $Q(V + E)\log_2 V = V^3$, giving the crossover query count:
+$$Q^* = \frac{V^3}{(V + E)\log_2 V}$$
+For sparse networks ($E = 4V$), $Q^* = \Theta(V^2 / \log V)$ grows quadratically (modulo $\log V$). For dense networks ($E = \Theta(V^2)$), $Q^* = \Theta(V / \log V)$ grows much more slowly, allowing Floyd-Warshall to amortize sooner.
 
 ---
 
 ## 5. Numerical Complexity Calculations (CLO 2; WP-3)
 
-> **Important Note:** The numerical values below are **illustrative asymptotic growth proxies** (`(V + E) * log2(V)`, `V^3`, and `Q * (V + E) * log2(V)`), **not** exact CPU operation counts or measured execution times in milliseconds.
+> **Important Disclaimer:** Values in Tables 5.1 and 5.2 are **illustrative asymptotic growth proxies** (`(V + E) * log2(V)`, `V^3`, and `Q * (V + E) * log2(V)`), **not** exact CPU operation counts or measured execution times in milliseconds.
 
-### 5.1 Single-Run and Break-Even Proxies
+### 5.1 Single-Query and Break-Even Growth Proxies
 
 | `V` | Density | `E` | `(V + E) log2(V)` (Dijkstra Proxy) | `V^3` (Floyd Proxy) | Theoretical Crossover `Q*` |
 | ---: | :--- | ---: | ---: | ---: | ---: |
@@ -112,7 +142,7 @@ For sparse graphs (`E = 4V`), `Q* = Theta(V^2 / log V)`, which grows rapidly wit
 | 200 | Sparse (`4V`) | 800 | 7,643.86 | 8,000,000 | 1,046.59 |
 | 200 | Dense (`V(V-1)/4`) | 9,950 | 77,585.14 | 8,000,000 | 103.11 |
 
-### 5.2 Multi-Query Proxies (`Q = 1, 10, 100`)
+### 5.2 Multi-Query Growth Proxies (`Q = 1, 10, 100`)
 
 | `V` | Density | `Q = 1` Dijkstra | `Q = 10` Dijkstra | `Q = 100` Dijkstra | `Q = 1` Floyd (`V^3 + Q`) | `Q = 10` Floyd | `Q = 100` Floyd |
 | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -125,130 +155,145 @@ For sparse graphs (`E = 4V`), `Q* = Theta(V^2 / log V)`, which grows rapidly wit
 | 200 | Sparse | 7,643.86 | 76,438.56 | 764,385.62 | 8,000,001 | 8,000,010 | 8,000,100 |
 | 200 | Dense | 77,585.14 | 775,851.40 | 7,758,514.03 | 8,000,001 | 8,000,010 | 8,000,100 |
 
-Source table: [complexity_proxies.csv](file:///home/sanaullah/University-Stuff/DAA-Project/results/complexity_proxies.csv).
-
 ---
 
 ## 6. Empirical Execution-Time Comparison (CLO 2, CLO 3; WP-3)
 
-Benchmarks were executed with `seed = 42` in Python 3.12 on identical generated networks, recording medians over 15 repeated trials for single-query Dijkstra and 5 repeated trials for Floyd preprocessing and end-to-end workloads (raw samples stored in [raw_timings.json](file:///home/sanaullah/University-Stuff/DAA-Project/results/raw_timings.json)).
+All controlled experiments used `seed = 42` on identical generated networks in Python 3.12, reporting medians over 15 trials for single-query Dijkstra and 5 trials for Floyd preprocessing and end-to-end workloads (`results/raw_timings.json`).
 
 ### 6.1 Required Analysis Table
 
-| Graph Size (`V`) | Sparse `E` | Dense `E` (exact) | Dijkstra Growth Proxy (`Sparse / Dense`) | Floyd Growth Proxy | Measured Dijkstra (ms) (`Sparse / Dense`) | Measured Floyd Preprocessing (ms) (`Sparse / Dense`) |
+| Graph Size (`V`) | Sparse `E` | Dense `E` | Dijkstra Proxy (`Sparse / Dense`) | Floyd Proxy | Measured Dijkstra (ms) (`Sparse / Dense`) | Measured Floyd Prep (ms) (`Sparse / Dense`) |
 | ---: | ---: | ---: | :--- | ---: | :--- | :--- |
-| 20 | 80 | 95 | 432.19 / 497.02 | 8,000 | 0.0525 / 0.0191 | 0.4944 / 0.6150 |
-| 50 | 200 | 612 | 1,410.96 / 3,736.23 | 125,000 | 0.0467 / 0.0880 | 5.4082 / 9.3927 |
-| 100 | 400 | 2,475 | 3,321.93 / 17,107.93 | 1,000,000 | 0.0902 / 0.3288 | 44.3167 / 69.4798 |
-| 200 | 800 | 9,950 | 7,643.86 / 77,585.14 | 8,000,000 | 0.2010 / 2.9732 | 334.9222 / 1,227.9352 |
+| 20 | 80 | 95 | 432.19 / 497.02 | 8,000 | 0.0195 / 0.0223 | 0.4164 / 0.4518 |
+| 50 | 200 | 612 | 1,410.96 / 3,736.23 | 125,000 | 0.0486 / 0.1004 | 4.2647 / 6.6929 |
+| 100 | 400 | 2,475 | 3,321.93 / 17,107.93 | 1,000,000 | 0.1049 / 0.3770 | 54.4637 / 53.1081 |
+| 200 | 800 | 9,950 | 7,643.86 / 77,585.14 | 8,000,000 | 0.2162 / 3.9220 | 299.8558 / 474.5327 |
 
-![Single-query Dijkstra vs Floyd-Warshall preprocessing runtime](../results/plots/runtime_vs_v_sparse_dense.png)
+![Single-query Dijkstra vs Floyd-Warshall preprocessing time against V](../results/plots/runtime_vs_v_sparse_dense.png)
+
+![Execution time against directed road segment count E](../results/plots/runtime_vs_e.png)
 
 ### 6.2 End-to-End Computational Time for `Q = 1, 10, 100` Varied-Source Queries
 
-To properly evaluate all-pairs utility, each query workload cycles through **distinct source vertices** (`u_i = i mod V`, `v_i != u_i`) so a single-source cache cannot eliminate repeated Dijkstra runs. End-to-end time includes graph structure preparation (adjacency list build for Dijkstra; adjacency matrix build + DP table for Floyd) plus executing all `Q` path queries and reconstructions.
+Each query workload cycles through **distinct source vertices** (`u_i = i mod V`, `v_i != u_i`) to exercise all-pairs utility rather than reusing a single-source cache. Reported `Prep`, `Queries`, and `Total` columns are independent medians across repeated end-to-end trials (hence `Total` can differ slightly from `median(Prep) + median(Queries)`).
 
 | `V` | Density | `E` | `Q` | Dijkstra Prep + Queries (ms) | Dijkstra Total (ms) | Floyd Prep + Queries (ms) | Floyd Total (ms) | Faster Approach |
 | ---: | :--- | ---: | ---: | :--- | ---: | :--- | ---: | :--- |
-| 20 | sparse | 80 | 1 | 0.0171 + 0.0195 | 0.0366 | 0.5494 + 0.0049 | 0.5580 | Dijkstra |
-| 20 | sparse | 80 | 10 | 0.0179 + 0.1930 | 0.2100 | 0.4685 + 0.0096 | 0.4805 | Dijkstra |
-| 20 | sparse | 80 | 100 | 0.0296 + 3.2401 | 3.2948 | 0.4417 + 0.0801 | 0.5526 | Floyd-Warshall |
-| 20 | dense | 95 | 1 | 0.0224 + 0.0235 | 0.0553 | 0.4496 + 0.0025 | 0.4525 | Dijkstra |
-| 20 | dense | 95 | 10 | 0.0211 + 0.2101 | 0.2310 | 0.4520 + 0.0069 | 0.4582 | Dijkstra |
-| 20 | dense | 95 | 100 | 0.0242 + 2.4262 | 2.4501 | 0.4536 + 0.0564 | 0.5089 | Floyd-Warshall |
-| 50 | sparse | 200 | 1 | 0.0447 + 0.0492 | 0.1031 | 5.4391 + 0.0053 | 5.4490 | Dijkstra |
-| 50 | sparse | 200 | 10 | 0.0423 + 0.5145 | 0.5568 | 5.0559 + 0.0136 | 5.0696 | Dijkstra |
-| 50 | sparse | 200 | 100 | 0.0563 + 6.1147 | 6.1683 | 5.5805 + 0.0858 | 5.6513 | Floyd-Warshall |
-| 50 | dense | 612 | 1 | 0.1659 + 0.0990 | 0.2642 | 7.7791 + 0.0053 | 7.7844 | Dijkstra |
-| 50 | dense | 612 | 10 | 0.1360 + 1.1167 | 1.2733 | 9.0530 + 0.0134 | 9.0665 | Dijkstra |
-| 50 | dense | 612 | 100 | 0.1513 + 11.5227 | 11.6668 | 8.0858 + 0.1775 | 8.2632 | Floyd-Warshall |
-| 100 | sparse | 400 | 1 | 0.0916 + 0.0972 | 0.1888 | 45.3168 + 0.0065 | 45.3428 | Dijkstra |
-| 100 | sparse | 400 | 10 | 0.1137 + 1.1994 | 1.3498 | 43.7998 + 0.0235 | 43.8414 | Dijkstra |
-| 100 | sparse | 400 | 100 | 0.1308 + 11.9153 | 12.1052 | 47.0836 + 0.1022 | 47.1647 | Dijkstra |
-| 100 | dense | 2,475 | 1 | 0.6382 + 0.3618 | 1.0000 | 68.5434 + 0.0068 | 68.5502 | Dijkstra |
-| 100 | dense | 2,475 | 10 | 0.6583 + 3.8339 | 4.5165 | 72.7566 + 0.0164 | 72.7730 | Dijkstra |
-| 100 | dense | 2,475 | 100 | 1.2760 + 95.5363 | 96.7669 | 144.1472 + 0.1847 | 144.3319 | Dijkstra |
-| 200 | sparse | 800 | 1 | 0.2117 + 0.1951 | 0.4429 | 320.1394 + 0.0089 | 320.1460 | Dijkstra |
-| 200 | sparse | 800 | 10 | 0.2122 + 2.2260 | 2.4307 | 378.2885 + 0.0370 | 378.3190 | Dijkstra |
-| 200 | sparse | 800 | 100 | 0.4978 + 49.3113 | 49.8092 | 324.9710 + 0.1372 | 325.1019 | Dijkstra |
-| 200 | dense | 9,950 | 1 | 7.4791 + 4.3543 | 11.9871 | 793.3142 + 0.0097 | 793.3208 | Dijkstra |
-| 200 | dense | 9,950 | 10 | 8.3115 + 45.6698 | 52.9894 | 666.5714 + 0.0342 | 666.6130 | Dijkstra |
-| 200 | dense | 9,950 | 100 | 4.4945 + 169.7167 | 174.2112 | 637.9999 + 0.1479 | 638.1195 | Dijkstra |
+| 20 | sparse | 80 | 1 | 0.0174 + 0.0218 | 0.0392 | 0.4385 + 0.0024 | 0.4441 | Dijkstra |
+| 20 | sparse | 80 | 10 | 0.0171 + 0.1922 | 0.2106 | 0.4167 + 0.0073 | 0.4244 | Dijkstra |
+| 20 | sparse | 80 | 100 | 0.0180 + 2.0587 | 2.0749 | 0.4200 + 0.0664 | 0.4870 | Floyd-Warshall |
+| 20 | dense | 95 | 1 | 0.0201 + 0.0242 | 0.0447 | 0.4321 + 0.0015 | 0.4348 | Dijkstra |
+| 20 | dense | 95 | 10 | 0.0196 + 0.2306 | 0.2510 | 0.4296 + 0.0074 | 0.4382 | Dijkstra |
+| 20 | dense | 95 | 100 | 0.0205 + 2.2717 | 2.2932 | 0.4321 + 0.0831 | 0.5197 | Floyd-Warshall |
+| 50 | sparse | 200 | 1 | 0.0414 + 0.0533 | 0.0975 | 4.2902 + 0.0037 | 4.2939 | Dijkstra |
+| 50 | sparse | 200 | 10 | 0.0461 + 0.5698 | 0.6207 | 4.1865 + 0.0109 | 4.1975 | Dijkstra |
+| 50 | sparse | 200 | 100 | 0.0469 + 5.1701 | 5.2149 | 4.1332 + 0.0736 | 4.2070 | Floyd-Warshall |
+| 50 | dense | 612 | 1 | 0.1313 + 0.1032 | 0.3634 | 6.6367 + 0.0044 | 6.6414 | Dijkstra |
+| 50 | dense | 612 | 10 | 0.1128 + 1.0552 | 1.1754 | 6.8009 + 0.0102 | 6.8111 | Dijkstra |
+| 50 | dense | 612 | 100 | 0.1209 + 10.5128 | 10.6379 | 6.6681 + 0.0759 | 6.7658 | Floyd-Warshall |
+| 100 | sparse | 400 | 1 | 0.0845 + 0.1071 | 0.1916 | 33.9753 + 0.0061 | 33.9817 | Dijkstra |
+| 100 | sparse | 400 | 10 | 0.0880 + 1.1015 | 1.1893 | 44.6494 + 0.0201 | 44.6654 | Dijkstra |
+| 100 | sparse | 400 | 100 | 0.1121 + 10.8288 | 10.9521 | 39.2805 + 0.0931 | 39.3736 | Dijkstra |
+| 100 | dense | 2,475 | 1 | 0.5429 + 0.3734 | 0.9146 | 52.4055 + 0.0059 | 52.4114 | Dijkstra |
+| 100 | dense | 2,475 | 10 | 0.5278 + 3.8400 | 4.3609 | 53.8209 + 0.0141 | 53.8401 | Dijkstra |
+| 100 | dense | 2,475 | 100 | 0.5816 + 38.0779 | 38.6131 | 54.2870 + 0.0839 | 54.3718 | Dijkstra |
+| 200 | sparse | 800 | 1 | 0.3687 + 0.4353 | 0.8267 | 310.6771 + 0.0100 | 310.6871 | Dijkstra |
+| 200 | sparse | 800 | 10 | 0.1792 + 2.2371 | 2.4264 | 251.3208 + 0.0276 | 251.3738 | Dijkstra |
+| 200 | sparse | 800 | 100 | 0.2419 + 22.8048 | 23.0281 | 287.1900 + 0.1737 | 287.5642 | Dijkstra |
+| 200 | dense | 9,950 | 1 | 4.0263 + 2.0748 | 6.1012 | 678.0215 + 0.0107 | 678.0322 | Dijkstra |
+| 200 | dense | 9,950 | 10 | 3.2034 + 13.9376 | 17.0781 | 457.5266 + 0.0215 | 457.5621 | Dijkstra |
+| 200 | dense | 9,950 | 100 | 3.4747 + 143.7461 | 147.2208 | 510.1740 + 0.1489 | 510.4522 | Dijkstra |
 
-Note: If all `Q` requests shared the same single source (e.g., all ambulances dispatched from one central depot), Dijkstra would only execute once (`0.05 ms` to `2.97 ms`), followed by `O(1)` distance lookups into its single `dist` array, eliminating Floyd's multi-source advantage altogether.
+If all `Q` requests shared the same single source (e.g., all ambulances dispatched from one central station), Dijkstra would run only once followed by `O(1)` array lookups, eliminating Floyd's multi-source benefit completely.
 
-![End-to-end runtime across query volume Q](../results/plots/end_to_end_vs_q.png)
+![End-to-end computational cost across Q = 1, 10, 100](../results/plots/end_to_end_vs_q.png)
 
 ### 6.3 Explaining Disagreements with Asymptotic Predictions
 
-Empirical timings match the overall scaling shapes (`Theta(V^3)` steep cubic growth for Floyd vs `O((V+E) log V)` for Dijkstra), yet show three notable divergences from raw growth proxies:
+1. **Higher Empirical Crossover `Q*` on Larger Graphs:** At `V = 100` dense, the growth proxy crossover is `Q* = 58.45`, predicting Floyd should beat Dijkstra at `Q = 100`. Empirically, Dijkstra still wins (`38.61 ms` vs `54.37 ms`), and at `V = 200` dense (`Q* = 103.11`), Dijkstra beats Floyd by `3.47x` at `Q = 100` (`147.22 ms` vs `510.45 ms`). This occurs because CPython's `heapq` executes heap operations in compiled C (`_heapq`), giving Dijkstra a much smaller constant factor `c_D` than Floyd's `V^3` pure-Python bytecode loop iterations (`c_F >> c_D`).
+2. **Density Dependence in Floyd Preprocessing:** Although asymptotic Floyd is $\Theta(V^3)$ independent of `E`, at `V = 200` sparse Floyd takes `299.86 ms` while dense Floyd takes `474.53 ms`. In sparse graphs, `dist[i][k]` remains `inf` during early `k` rounds, triggering `if math.isinf(dik): continue` and skipping many inner `j` iterations and `next_hop` updates.
+3. **Graph Scale Sensitivity at `V = 20`:** At `V = 20`, single-query Dijkstra takes ~`20 microseconds`, where Python function-call overhead masks the small edge difference (`E = 80` vs `E = 95`).
 
-1. **Higher Empirical Crossover `Q*` on Large Dense Graphs:** At `V = 100` dense, the numerical proxy ratio `V^3 / ((V + E) log2 V) = 58.45` predicts Floyd should overtake Dijkstra well before `Q = 100`. Empirically, Dijkstra still wins at `Q = 100` (`96.77 ms` vs `144.33 ms`), and similarly at `V = 200` dense (`174.21 ms` vs `638.12 ms`, despite proxy `Q* = 103.11`). This happens because CPython's `heapq` executes heap operations in compiled C (`_heapq`), giving Dijkstra a much smaller per-operation constant factor `c_D`, whereas Floyd-Warshall runs `V^3` pure-Python bytecode loop iterations and nested list lookups (`c_F >> c_D`).
-2. **Density Dependence in Floyd Preprocessing:** Asymptotically, Floyd-Warshall is `Theta(V^3)` independent of `E`. Empirically, at `V = 200`, sparse Floyd takes `334.92 ms` while dense Floyd takes `1,227.94 ms`. In sparse graphs, `dist[i][k]` remains `inf` during early `k` iterations, triggering the `if math.isinf(dik): continue` skip and avoiding many inner `j` iterations and `next_hop` writes. In dense graphs (`25%` edge fill), most `(i, k)` entries are reachable immediately, executing nearly all `V^3` inner relaxations.
-3. **Sub-millisecond Variance at `V = 20`:** At `V = 20`, single-query Dijkstra executes in ~`19 - 53 microseconds`, where Python function-call overhead and CPU timer/cache state slightly overshadow the small edge-count difference between `E = 80` and `E = 95`.
-
-![Theoretical proxy crossover vs empirical crossover](../results/plots/proxy_vs_empirical.png)
+![Theoretical proxy crossover vs empirical runtime crossover](../results/plots/proxy_vs_empirical.png)
 
 ---
 
-## 7. Dynamic Traffic and Road Closures (CLO 2, CLO 3; WP-2, WP-3)
+## 7. Dynamic Traffic, Road Closures, and City Demonstration (CLO 2, CLO 3; WP-2, WP-3)
 
-### 7.1 Concrete Dispatch Demonstration (`V = 20, E = 80, seed = 42`)
+### 7.1 Lahore Metro Emergency Network Demonstration (`V = 12, E = 27`)
 
-Running `python3 -m ambulance_routing.cli demo` on [sample_city_network.json](file:///home/sanaullah/University-Stuff/DAA-Project/data/sample_city_network.json) demonstrates route correctness, travel-time changes, and unreachable detection:
-- **Baseline Call (`Incident 5`):** Both algorithms select `Station-3 (2)` -> `Incident 5` -> `Hospital-1 (3)` via `[2, 19, 5, 7, 2, 3]` with total road-travel time `31.22 min` (Dijkstra compute `0.3284 ms`; Floyd lookup `0.0153 ms` after preprocessing).
-- **Update 1 (Congestion on `(2, 19)`):** Increasing travel time on segment `(2, 19)` (`5 * w + 10`) forces both algorithms to reroute to `39.52 min`. Dijkstra answers in `0.2455 ms`, whereas Floyd requires `0.9841 ms` full recomputation plus `0.0209 ms` lookup (`1.0050 ms`).
-- **Update 2 (Road Closure on `(2, 19)`):** Removing edge `(2, 19)` without negative weights yields the identical detour `39.52 min` in `0.1952 ms` (Dijkstra) vs `0.9072 + 0.0093 = 0.9165 ms` (Floyd).
-- **Unreachable Scenario (`seed = 99`):** Isolating `Incident 8` produces `feasible = False`, `status = unreachable_incident` cleanly in both approaches.
+An original 12-landmark Lahore road network (`data/lahore_emergency_network.json`, 3 ambulance stations, 2 hospitals, 3 incident zones) illustrates two-leg dispatch correctness and dynamic rerouting:
+
+- **Baseline (`Liberty Incident`, vertex `5`):** Both Dijkstra and Floyd select `Gulberg Station (0) -> Kalma Chowk (8) -> Liberty Incident (5) -> Mozang Chungi (10) -> Services Hospital (3)` in **14.0 minutes** (`7.0 min` station-to-incident + `7.0 min` incident-to-hospital).
+- **Dynamic Congestion + Closure:** Applying peak congestion on `(0, 8)` (`4.0 -> 20.0 min`) and closing road `(5, 10)` forces both algorithms to switch station and hospital, selecting `Shadman Station (2) -> Kalma Chowk (8) -> Liberty Incident (5) -> Canal Bank (9) -> Barkat Market (11) -> Jinnah Hospital (4)` in **22.0 minutes** (`9.0 min` + `13.0 min`).
+
+![Lahore baseline optimal dispatch and candidate comparison](../results/plots/demo_baseline_routes.png)
+
+![Floyd-Warshall all-pairs shortest travel time matrix on Lahore demo](../results/plots/demo_floyd_matrix.png)
+
+![Lahore dynamic reroute after congestion and road closure](../results/plots/demo_dynamic_reroute.png)
+
+Additionally, running `python3 -m ambulance_routing.cli demo` on the `V = 20` synthetic sparse network (`seed = 42`) and unreachable scenario (`seed = 99`) verifies `feasible = False, status = "unreachable_incident"` when an incident is disconnected.
 
 ### 7.2 Scaling of Update-to-Answer Runtime
 
 | `V` | Density | Update Kind | Before (min) | After (min) | Dijkstra Update-to-Answer (ms) | Floyd Recompute + Answer (ms) | Dijkstra Speedup |
 | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| 20 | sparse | congestion | 12.52 | 16.08 | 0.1430 | 0.4705 | 3.29x |
-| 20 | sparse | closure | 12.52 | 16.08 | 0.1467 | 0.5557 | 3.79x |
-| 20 | dense | congestion | 12.52 | 16.08 | 0.1152 | 0.4982 | 4.33x |
-| 20 | dense | closure | 12.52 | 16.08 | 0.2725 | 0.7517 | 2.76x |
-| 50 | sparse | congestion | 45.14 | 55.01 | 0.2450 | 4.9800 | 20.32x |
-| 50 | sparse | closure | 45.14 | 55.01 | 0.2965 | 4.9937 | 16.84x |
-| 50 | dense | congestion | 18.25 | 19.42 | 0.8211 | 8.5057 | 10.36x |
-| 50 | dense | closure | 18.25 | 19.42 | 0.5957 | 8.2706 | 13.88x |
-| 100 | sparse | congestion | 74.09 | 76.07 | 0.5485 | 49.3058 | 89.89x |
-| 100 | sparse | closure | 74.09 | 76.07 | 0.7640 | 45.0546 | 58.98x |
-| 100 | dense | congestion | 13.27 | 15.84 | 3.7137 | 67.9389 | 18.29x |
-| 100 | dense | closure | 13.27 | 15.84 | 2.9222 | 76.2652 | 26.10x |
-| 200 | sparse | congestion | 68.04 | 74.85 | 1.6985 | 567.3946 | 334.05x |
-| 200 | sparse | closure | 68.04 | 74.85 | 2.5704 | 736.8465 | 286.67x |
-| 200 | dense | congestion | 11.89 | 12.42 | 10.0748 | 691.0799 | 68.60x |
-| 200 | dense | closure | 11.89 | 12.42 | 12.5515 | 613.1910 | 48.85x |
-
-Source table: [dynamic_updates.csv](file:///home/sanaullah/University-Stuff/DAA-Project/results/dynamic_updates.csv).
+| 20 | sparse | congestion | 12.52 | 16.08 | 0.1165 | 0.4172 | 3.58x |
+| 20 | sparse | closure | 12.52 | 16.08 | 0.1111 | 0.4376 | 3.94x |
+| 20 | dense | congestion | 12.52 | 16.08 | 0.1228 | 0.4505 | 3.67x |
+| 20 | dense | closure | 12.52 | 16.08 | 0.1198 | 0.4341 | 3.62x |
+| 50 | sparse | congestion | 45.14 | 55.01 | 0.2784 | 4.1658 | 14.96x |
+| 50 | sparse | closure | 45.14 | 55.01 | 0.2808 | 4.1601 | 14.82x |
+| 50 | dense | congestion | 18.25 | 19.42 | 0.5637 | 6.7368 | 11.95x |
+| 50 | dense | closure | 18.25 | 19.42 | 0.5841 | 6.7314 | 11.53x |
+| 100 | sparse | congestion | 74.09 | 76.07 | 0.5885 | 35.3399 | 60.05x |
+| 100 | sparse | closure | 74.09 | 76.07 | 0.5941 | 34.9785 | 58.87x |
+| 100 | dense | congestion | 13.27 | 15.84 | 3.0055 | 55.2578 | 18.39x |
+| 100 | dense | closure | 13.27 | 15.84 | 2.7111 | 53.9445 | 19.90x |
+| 200 | sparse | congestion | 68.04 | 74.85 | 1.2327 | 298.6065 | 242.25x |
+| 200 | sparse | closure | 68.04 | 74.85 | 1.3146 | 270.2150 | 205.54x |
+| 200 | dense | congestion | 11.89 | 12.42 | 8.7113 | 454.3509 | 52.16x |
+| 200 | dense | closure | 11.89 | 12.42 | 9.9003 | 683.4870 | 69.04x |
 
 ![Dynamic update runtime trade-off](../results/plots/dynamic_update_tradeoff.png)
 
-**Trade-Off Analysis:** Because full two-leg dispatch evaluates paths from all stations (`S = 3`) to the incident and from the incident to hospitals, Dijkstra executes `S + 1 = 4` SSSP runs per update (`O((V+E) log V)`), whereas Floyd recomputes all `V^2` pairs (`O(V^3)`). At `V = 200` sparse, Floyd takes `567 - 737 ms` per update vs `1.70 - 2.57 ms` for Dijkstra (a `287x - 334x` penalty). Unless at least several hundred varied-source dispatch calls occur *between* consecutive road updates, Floyd's preprocessing cost cannot be amortized.
+**Trade-Off Analysis:** Two-leg dispatch evaluates all 3 stations plus 1 incident source (`4` Dijkstra calls, `O((V + E) log V)`), taking `1.23 - 9.90 ms` at `V = 200`. Recomputing Floyd-Warshall's `O(V^3)` table takes `270.22 - 683.49 ms` (`52x to 242x` slower). Unless hundreds of varied-source calls arrive before the next road update, Floyd's table is invalidated before its preprocessing cost can be amortized.
 
 ---
 
-## 8. Algorithmic Decision, Justification, and Limitations (CLO 1, CLO 2, CLO 3; WP-2, WP-3)
+## 8. Algorithmic Decision, Limits, and Future Improvements (CLO 1, CLO 2, CLO 3; WP-2, WP-3)
 
 ### 8.1 Workload Recommendations
 
-1. **(a) Single Emergency Call (`Q = 1`):** Choose **Heap-Based Dijkstra**. Both asymptotic analysis (`O((V + E) log V)` vs `O(V^3)`) and empirical medians (`0.037 - 11.99 ms` vs `0.45 - 793.32 ms`) confirm Dijkstra is 12x to 723x faster end-to-end.
-2. **(b) Many Calls on a Stable Network (`Q >> Q*`):** Choose **Floyd-Warshall** when the network is static (or updated very rarely), memory permits `O(V^2)` storage, and the varied-source query volume `Q` exceeds the empirical crossover (`Q > 100` for `V <= 50`; `Q > 211` for `V = 100` dense; `Q > 413` for `V = 200` dense; `Q > 1666` for `V = 200` sparse in CPython). For very large sparse road networks (`V >= 1000`), even `V` repeated Dijkstras (`O(V^2 log V)`) outperforms `O(V^3)` Floyd in both runtime and `O(V + E)` memory.
-3. **(c) Frequent Traffic Changes:** Choose **Heap-Based Dijkstra**. Under rush-hour weight fluctuations or frequent road closures, precomputed all-pairs tables repeatedly expire before `Q*` queries accumulate. On-demand Dijkstra recalculates fresh dispatch routes in `0.1 - 12.6 ms` (up to `334x` faster than Floyd recomputation at `V = 200`).
+1. **(a) Single Emergency Call (`Q = 1`):** Choose **Heap-Based Dijkstra**. Both asymptotic bounds (`O((V + E) log V)` vs `O(V^3)`) and empirical medians (`9.73x to 375.82x` faster end-to-end across all tested configs) establish Dijkstra as decisively superior.
+2. **(b) Many Calls on a Stable Network (`Q >> Q*`):** Choose **Floyd-Warshall** only when the graph is static, `O(V^2)` memory is acceptable, and varied-source query volume exceeds the empirical break-even point (`Q = 100` favors Floyd at `V <= 50`; at `V = 100` and `V = 200`, Floyd requires roughly `Q > 140 - 1387` queries in CPython depending on density). On city-scale sparse networks (`V >= 1000`), repeated Dijkstra (`O(Q V log V)`) remains preferable in both time and `O(V + E)` space.
+3. **(c) Frequent Traffic Changes:** Choose **Heap-Based Dijkstra**. Recomputing routes on demand avoids paying `O(V^3)` preprocessing repeatedly during peak-hour congestion or sequential road closures.
 
 ### 8.2 Limits of Experimental Design
 
-- **Synthetic vs Planar Urban Topology:** Random directed edge sampling does not capture planar street grids, turn restrictions, or bounded intersection degrees (`deg <= 4`). Real road networks are almost always sparse (`E = O(V)`), which further favors Dijkstra over Floyd-Warshall.
-- **Scale Ceiling (`V <= 200`):** Real metropolitan road graphs contain `10^4 - 10^6` intersections, where `O(V^2)` space and `O(V^3)` Floyd time become completely infeasible, requiring Dijkstra, bidirectional A*, or contraction hierarchies.
-- **Interpreter Constant Factors:** Timing ratios reflect CPython 3.12 (`_heapq` C extension vs pure-Python nested loops); in compiled C++/Rust or vectorized NumPy, Floyd's `c_F` drops substantially, shifting the crossover `Q*` closer to the theoretical proxy ratio.
-- **Static vs Incremental Dynamic APSP:** Only full Floyd recomputation was evaluated; specialized incremental dynamic APSP algorithms (e.g., Demetrescu-Italiano) can maintain all-pairs tables under single-edge updates faster than `O(V^3)` in exchange for higher implementation complexity.
+- **Synthetic vs Planar Road Topology:** Uniform random edge sampling does not capture planar street grids or bounded intersection degree (`deg <= 4`). Real cities are consistently sparse (`E = O(V)`), reinforcing Dijkstra's advantage.
+- **Scale Ceiling (`V <= 200`):** Production city graphs contain `10^4 - 10^6` intersections, where `O(V^2)` space and `O(V^3)` Floyd time are infeasible.
+- **Interpreter Constant Factors:** Timing ratios reflect CPython 3.12 (`_heapq` in C vs pure-Python nested loops); compiled C++/Rust implementations reduce Floyd's constant factor `c_F`, moving empirical crossovers closer to theoretical proxy ratios.
+- **Full Recomputation vs Incremental Dynamic APSP:** Only full Floyd recomputation was tested; specialized incremental APSP maintenance algorithms were outside the syllabus scope.
+
+### 8.3 Future Improvements
+
+1. Integrate OpenStreetMap road networks and real-time traffic feed adapters for city-scale validation.
+2. Add goal-directed A* search (using geographic Euclidean/Haversine heuristics) and Contraction Hierarchies to accelerate single-pair dispatch on `V > 10^4` graphs.
+3. Support ambulance fleet availability and multi-unit dispatch queueing.
 
 ---
 
-## 9. References
+## 9. Conclusion
+
+This study modeled emergency ambulance routing as a directed shortest-path problem and rigorously evaluated greedy (heap-based Dijkstra) versus dynamic-programming (Floyd-Warshall) approaches. Mathematical derivations, numerical growth proxies, controlled empirical medians across `V`, `E`, and `Q`, and dynamic traffic/closure experiments consistently confirm that heap-based Dijkstra is the superior operational choice for single dispatches, sparse road networks, and dynamic traffic environments, while Floyd-Warshall is justified only when answering large batches of varied-source queries on small, static graphs.
+
+---
+
+## 10. References
 
 1. Cormen, T. H., Leiserson, C. E., Rivest, R. L., & Stein, C. (2022). *Introduction to Algorithms* (4th ed.). MIT Press. (Chapter 22: Single-Source Shortest Paths; Chapter 23: All-Pairs Shortest Paths).
-2. Kleinberg, J., & Tardos, E. (2005). *Algorithm Design*. Pearson. (Greedy Algorithms and Shortest Paths; Dynamic Programming).
+2. Kleinberg, J., & Tardos, E. (2005). *Algorithm Design*. Pearson. (Greedy Algorithms; Dynamic Programming).
 3. Python Software Foundation. *heapq - Heap queue algorithm* and *time.perf_counter_ns* (Python 3.12 Standard Library Documentation).
