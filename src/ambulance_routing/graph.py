@@ -40,9 +40,10 @@ class RoadNetwork:
     node_roles: dict[int, NodeRole] = field(default_factory=dict)
     node_names: dict[int, str] = field(default_factory=dict)
     edges: dict[tuple[int, int], float] = field(default_factory=dict)
+    node_positions: dict[int, tuple[float, float]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if self.num_vertices < 1:
+        if isinstance(self.num_vertices, bool) or self.num_vertices < 1:
             raise ValueError("num_vertices must be at least 1.")
         for v in range(self.num_vertices):
             self.node_roles.setdefault(v, NodeRole.INTERSECTION)
@@ -52,6 +53,11 @@ class RoadNetwork:
             self._validate_edge(u, v, w)
             validated[(int(u), int(v))] = float(w)
         self.edges = validated
+        self.node_positions = {
+            int(v): (float(pos[0]), float(pos[1]))
+            for v, pos in self.node_positions.items()
+            if 0 <= int(v) < self.num_vertices
+        }
 
     def _validate_vertex(self, v: int) -> None:
         if not (0 <= v < self.num_vertices):
@@ -126,19 +132,24 @@ class RoadNetwork:
             node_roles=dict(self.node_roles),
             node_names=dict(self.node_names),
             edges=dict(self.edges),
+            node_positions=dict(self.node_positions),
         )
 
     def to_dict(self) -> dict[str, Any]:
+        nodes_list: list[dict[str, Any]] = []
+        for v in range(self.num_vertices):
+            entry: dict[str, Any] = {
+                "id": v,
+                "name": self.node_names[v],
+                "role": self.node_roles[v].value,
+            }
+            if v in self.node_positions:
+                entry["x"] = self.node_positions[v][0]
+                entry["y"] = self.node_positions[v][1]
+            nodes_list.append(entry)
         return {
             "num_vertices": self.num_vertices,
-            "nodes": [
-                {
-                    "id": v,
-                    "name": self.node_names[v],
-                    "role": self.node_roles[v].value,
-                }
-                for v in range(self.num_vertices)
-            ],
+            "nodes": nodes_list,
             "edges": [
                 {"u": u, "v": v, "weight": w}
                 for (u, v), w in sorted(self.edges.items())
@@ -150,10 +161,13 @@ class RoadNetwork:
         num_vertices = int(payload["num_vertices"])
         node_roles: dict[int, NodeRole] = {}
         node_names: dict[int, str] = {}
+        node_positions: dict[int, tuple[float, float]] = {}
         for node in payload.get("nodes", []):
             vid = int(node["id"])
             node_roles[vid] = NodeRole(node["role"])
             node_names[vid] = str(node["name"])
+            if "x" in node and "y" in node:
+                node_positions[vid] = (float(node["x"]), float(node["y"]))
         edges: dict[tuple[int, int], float] = {}
         for edge in payload.get("edges", []):
             edges[(int(edge["u"]), int(edge["v"]))] = float(edge["weight"])
@@ -162,6 +176,7 @@ class RoadNetwork:
             node_roles=node_roles,
             node_names=node_names,
             edges=edges,
+            node_positions=node_positions,
         )
 
     def save_json(self, path: str | Path) -> None:
