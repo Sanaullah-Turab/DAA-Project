@@ -75,6 +75,10 @@ def _validate_dispatch_roles(
 ) -> tuple[list[int], list[int]]:
     if not (0 <= incident < network.num_vertices):
         raise ValueError(f"Incident vertex {incident} out of range.")
+    if station is not None and not (0 <= station < network.num_vertices):
+        raise ValueError(f"Station vertex {station} out of range.")
+    if hospital is not None and not (0 <= hospital < network.num_vertices):
+        raise ValueError(f"Hospital vertex {hospital} out of range.")
     candidate_stations = [station] if station is not None else network.stations
     if not candidate_stations:
         raise ValueError("No ambulance stations defined in network.")
