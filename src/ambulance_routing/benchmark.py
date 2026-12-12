@@ -214,6 +214,7 @@ def _find_active_route_edge(network: RoadNetwork, incident: int) -> tuple[int, i
 def _benchmark_dynamic_updates(
     network: RoadNetwork,
     repeats: int,
+    density_label: str,
 ) -> list[DynamicUpdateRow]:
     incident = network.incidents[0]
     baseline = dispatch_with_dijkstra(network, incident)
@@ -267,11 +268,7 @@ def _benchmark_dynamic_updates(
         rows.append(
             DynamicUpdateRow(
                 num_vertices=network.num_vertices,
-                density=(
-                    GraphDensity.SPARSE.value
-                    if network.edge_count <= 4 * network.num_vertices
-                    else GraphDensity.DENSE.value
-                ),
+                density=density_label,
                 num_edges=network.edge_count,
                 update_kind=update.kind.value,
                 incident=incident,
@@ -338,7 +335,9 @@ def run_full_benchmarks(
                     )
                 )
 
-            dynamic_update_rows.extend(_benchmark_dynamic_updates(net, repeats=floyd_repeats))
+            dynamic_update_rows.extend(
+                _benchmark_dynamic_updates(net, repeats=floyd_repeats, density_label=density.value)
+            )
 
     return BenchmarkReportData(
         seed=seed,
