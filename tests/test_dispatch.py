@@ -119,6 +119,20 @@ class TestEmergencyDispatch(unittest.TestCase):
         self.assertEqual(after_close_d.total_travel_minutes, 14.0)
         self.assertEqual(after_close_f.total_travel_minutes, 14.0)
 
+    def test_bounds_validation_and_co_located_incident(self) -> None:
+        net = generate_road_network(20, GraphDensity.SPARSE, seed=42)
+        floyd = floyd_warshall(net.to_adjacency_matrix())
+        with self.assertRaises(ValueError):
+            dispatch_with_dijkstra(net, net.incidents[0], station=99)
+        with self.assertRaises(ValueError):
+            dispatch_with_floyd(net, floyd, net.incidents[0], hospital=99)
+
+        station_node = net.stations[0]
+        d_same = dispatch_with_dijkstra(net, station_node, station=station_node)
+        f_same = dispatch_with_floyd(net, floyd, station_node, station=station_node)
+        self.assertEqual(d_same.to_incident_minutes, 0.0)
+        self.assertAlmostEqual(d_same.total_travel_minutes, f_same.total_travel_minutes, places=9)
+
 
 if __name__ == "__main__":
     unittest.main()
