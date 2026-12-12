@@ -86,6 +86,36 @@ def _validate_dispatch_roles(
     return candidate_stations, candidate_hospitals
 
 
+def _build_dispatch_plan(
+    algorithm: str,
+    start_ns: int,
+    status: DispatchStatus,
+    incident: int,
+    station: int | None = None,
+    hospital: int | None = None,
+    to_incident_minutes: float = math.inf,
+    to_hospital_minutes: float = math.inf,
+    to_incident_path: list[int] | None = None,
+    to_hospital_path: list[int] | None = None,
+) -> DispatchPlan:
+    feasible = status == DispatchStatus.FEASIBLE
+    total_minutes = to_incident_minutes + to_hospital_minutes if feasible else math.inf
+    return DispatchPlan(
+        algorithm=algorithm,
+        status=status,
+        feasible=feasible,
+        station=station,
+        incident=incident,
+        hospital=hospital,
+        to_incident_minutes=to_incident_minutes,
+        to_hospital_minutes=to_hospital_minutes,
+        total_travel_minutes=total_minutes,
+        to_incident_path=to_incident_path,
+        to_hospital_path=to_hospital_path,
+        compute_time_ms=(time.perf_counter_ns() - start_ns) / 1_000_000.0,
+    )
+
+
 def dispatch_with_dijkstra(
     network: RoadNetwork,
     incident: int,
@@ -118,43 +148,25 @@ def dispatch_with_dijkstra(
             best_inc_result = res
 
     if best_station is None or best_inc_result is None or math.isinf(best_inc_dist):
-        elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000.0
-        return DispatchPlan(
-            algorithm="dijkstra",
-            status=DispatchStatus.UNREACHABLE_INCIDENT,
-            feasible=False,
-            station=None,
-            incident=incident,
-            hospital=None,
-            to_incident_minutes=math.inf,
-            to_hospital_minutes=math.inf,
-            total_travel_minutes=math.inf,
-            to_incident_path=None,
-            to_hospital_path=None,
-            compute_time_ms=elapsed_ms,
+        return _build_dispatch_plan(
+            "dijkstra", start_ns, DispatchStatus.UNREACHABLE_INCIDENT, incident
         )
 
     to_incident_path = best_inc_result.reconstruct_path(incident)
 
     if not require_hospital:
-        elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000.0
-        return DispatchPlan(
-            algorithm="dijkstra",
-            status=DispatchStatus.FEASIBLE,
-            feasible=True,
+        return _build_dispatch_plan(
+            "dijkstra",
+            start_ns,
+            DispatchStatus.FEASIBLE,
+            incident,
             station=best_station,
-            incident=incident,
-            hospital=None,
             to_incident_minutes=best_inc_dist,
             to_hospital_minutes=0.0,
-            total_travel_minutes=best_inc_dist,
             to_incident_path=to_incident_path,
-            to_hospital_path=None,
-            compute_time_ms=elapsed_ms,
         )
 
-    hosp_target = hospital if hospital is not None else None
-    from_incident_res = dijkstra_sssp(graph_adj, incident, target=hosp_target)
+    from_incident_res = dijkstra_sssp(graph_adj, incident, target=hospital)
     best_hospital: int | None = None
     best_hosp_dist = math.inf
     for h in candidate_hospitals:
@@ -164,37 +176,27 @@ def dispatch_with_dijkstra(
             best_hospital = h
 
     if best_hospital is None or math.isinf(best_hosp_dist):
-        elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000.0
-        return DispatchPlan(
-            algorithm="dijkstra",
-            status=DispatchStatus.UNREACHABLE_HOSPITAL,
-            feasible=False,
+        return _build_dispatch_plan(
+            "dijkstra",
+            start_ns,
+            DispatchStatus.UNREACHABLE_HOSPITAL,
+            incident,
             station=best_station,
-            incident=incident,
-            hospital=None,
             to_incident_minutes=best_inc_dist,
-            to_hospital_minutes=math.inf,
-            total_travel_minutes=math.inf,
             to_incident_path=to_incident_path,
-            to_hospital_path=None,
-            compute_time_ms=elapsed_ms,
         )
 
-    to_hospital_path = from_incident_res.reconstruct_path(best_hospital)
-    elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000.0
-    return DispatchPlan(
-        algorithm="dijkstra",
-        status=DispatchStatus.FEASIBLE,
-        feasible=True,
+    return _build_dispatch_plan(
+        "dijkstra",
+        start_ns,
+        DispatchStatus.FEASIBLE,
+        incident,
         station=best_station,
-        incident=incident,
         hospital=best_hospital,
         to_incident_minutes=best_inc_dist,
         to_hospital_minutes=best_hosp_dist,
-        total_travel_minutes=best_inc_dist + best_hosp_dist,
         to_incident_path=to_incident_path,
-        to_hospital_path=to_hospital_path,
-        compute_time_ms=elapsed_ms,
+        to_hospital_path=from_incident_res.reconstruct_path(best_hospital),
     )
 
 
@@ -224,39 +226,22 @@ def dispatch_with_floyd(
             best_station = s
 
     if best_station is None or math.isinf(best_inc_dist):
-        elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000.0
-        return DispatchPlan(
-            algorithm="floyd_warshall",
-            status=DispatchStatus.UNREACHABLE_INCIDENT,
-            feasible=False,
-            station=None,
-            incident=incident,
-            hospital=None,
-            to_incident_minutes=math.inf,
-            to_hospital_minutes=math.inf,
-            total_travel_minutes=math.inf,
-            to_incident_path=None,
-            to_hospital_path=None,
-            compute_time_ms=elapsed_ms,
+        return _build_dispatch_plan(
+            "floyd_warshall", start_ns, DispatchStatus.UNREACHABLE_INCIDENT, incident
         )
 
     to_incident_path = floyd_result.reconstruct_path(best_station, incident)
 
     if not require_hospital:
-        elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000.0
-        return DispatchPlan(
-            algorithm="floyd_warshall",
-            status=DispatchStatus.FEASIBLE,
-            feasible=True,
+        return _build_dispatch_plan(
+            "floyd_warshall",
+            start_ns,
+            DispatchStatus.FEASIBLE,
+            incident,
             station=best_station,
-            incident=incident,
-            hospital=None,
             to_incident_minutes=best_inc_dist,
             to_hospital_minutes=0.0,
-            total_travel_minutes=best_inc_dist,
             to_incident_path=to_incident_path,
-            to_hospital_path=None,
-            compute_time_ms=elapsed_ms,
         )
 
     best_hospital: int | None = None
@@ -268,37 +253,27 @@ def dispatch_with_floyd(
             best_hospital = h
 
     if best_hospital is None or math.isinf(best_hosp_dist):
-        elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000.0
-        return DispatchPlan(
-            algorithm="floyd_warshall",
-            status=DispatchStatus.UNREACHABLE_HOSPITAL,
-            feasible=False,
+        return _build_dispatch_plan(
+            "floyd_warshall",
+            start_ns,
+            DispatchStatus.UNREACHABLE_HOSPITAL,
+            incident,
             station=best_station,
-            incident=incident,
-            hospital=None,
             to_incident_minutes=best_inc_dist,
-            to_hospital_minutes=math.inf,
-            total_travel_minutes=math.inf,
             to_incident_path=to_incident_path,
-            to_hospital_path=None,
-            compute_time_ms=elapsed_ms,
         )
 
-    to_hospital_path = floyd_result.reconstruct_path(incident, best_hospital)
-    elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000.0
-    return DispatchPlan(
-        algorithm="floyd_warshall",
-        status=DispatchStatus.FEASIBLE,
-        feasible=True,
+    return _build_dispatch_plan(
+        "floyd_warshall",
+        start_ns,
+        DispatchStatus.FEASIBLE,
+        incident,
         station=best_station,
-        incident=incident,
         hospital=best_hospital,
         to_incident_minutes=best_inc_dist,
         to_hospital_minutes=best_hosp_dist,
-        total_travel_minutes=best_inc_dist + best_hosp_dist,
         to_incident_path=to_incident_path,
-        to_hospital_path=to_hospital_path,
-        compute_time_ms=elapsed_ms,
+        to_hospital_path=floyd_result.reconstruct_path(incident, best_hospital),
     )
 
 
