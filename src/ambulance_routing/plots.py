@@ -22,6 +22,7 @@ def generate_all_plots(
     saved: list[Path] = []
 
     saved.append(_plot_runtime_vs_v(data, out / "runtime_vs_v_sparse_dense.png"))
+    saved.append(_plot_runtime_vs_e(data, out / "runtime_vs_e.png"))
     saved.append(_plot_end_to_end_vs_q(data, out / "end_to_end_vs_q.png"))
     saved.append(_plot_proxy_vs_empirical(data, out / "proxy_vs_empirical.png"))
     saved.append(_plot_dynamic_updates(data, out / "dynamic_update_tradeoff.png"))
@@ -53,6 +54,39 @@ def _plot_runtime_vs_v(data: BenchmarkReportData, path: Path) -> Path:
 
     axes[0].set_ylabel("Median Runtime (ms, log scale)")
     fig.suptitle("Single-Query Dijkstra vs Floyd-Warshall Preprocessing Time")
+    fig.tight_layout()
+    fig.savefig(path, dpi=180)
+    plt.close(fig)
+    return path
+
+
+def _plot_runtime_vs_e(data: BenchmarkReportData, path: Path) -> Path:
+    rows = sorted(data.single_run_rows, key=lambda r: r.num_edges)
+    es = [r.num_edges for r in rows]
+    d_ms = [r.dijkstra_single_median_ms for r in rows]
+    f_ms = [r.floyd_preprocess_median_ms for r in rows]
+
+    fig, ax = plt.subplots(figsize=(8.5, 4.8))
+    ax.scatter(es, d_ms, s=65, marker="o", label="Dijkstra (1 SSSP query)", zorder=3)
+    ax.scatter(es, f_ms, s=65, marker="s", label="Floyd-Warshall (preprocessing)", zorder=3)
+    ax.plot(es, d_ms, linewidth=1.2, alpha=0.55)
+    ax.plot(es, f_ms, linewidth=1.2, alpha=0.55)
+    for r in rows:
+        ax.annotate(
+            f"V={r.num_vertices} ({r.density[0].upper()})",
+            (r.num_edges, r.dijkstra_single_median_ms),
+            textcoords="offset points",
+            xytext=(0, 7),
+            ha="center",
+            fontsize=7.5,
+        )
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_title("Execution Time vs Directed Road Segment Count (E)")
+    ax.set_xlabel("Directed Edges (E, log scale)")
+    ax.set_ylabel("Median Runtime (ms, log scale)")
+    ax.grid(True, which="both", linestyle="--", alpha=0.4)
+    ax.legend()
     fig.tight_layout()
     fig.savefig(path, dpi=180)
     plt.close(fig)
