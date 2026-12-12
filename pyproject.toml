@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ambulance-routing"
+version = "1.0.0"
+description = "Emergency ambulance route optimization and time-complexity analysis of shortest-path algorithms"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "matplotlib>=3.7",
+]
+
+[project.scripts]
+ambulance-sim = "ambulance_routing.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
