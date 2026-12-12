@@ -159,7 +159,7 @@ For sparse networks ($E = 4V$), $Q^* = \Theta(V^2 / \log V)$ grows quadratically
 
 ## 6. Empirical Execution-Time Comparison (CLO 2, CLO 3; WP-3)
 
-All controlled experiments used `seed = 42` on identical generated networks in Python 3.12, reporting medians over 15 trials for single-query Dijkstra and 5 trials for Floyd preprocessing and end-to-end workloads (`results/raw_timings.json`).
+All controlled experiments used `seed = 42` on identical generated networks in Python 3.12, reporting medians over 15 trials for single-query Dijkstra and 5 trials for Floyd preprocessing and end-to-end workloads (`results/raw_timings.json`). Because medians are taken over 15 trials (Dijkstra) and 5 trials (Floyd), single-digit-percent and occasional larger run-to-run variations (for example Floyd preprocessing at `V = 200` sparse measuring `310.68 ms` in the `Q = 1` row vs `251.32 ms` in the `Q = 10` row) reflect OS/timer noise rather than algorithmic differences.
 
 ### 6.1 Required Analysis Table
 
@@ -214,7 +214,7 @@ If all `Q` requests shared the same single source (e.g., all ambulances dispatch
 ### 6.3 Explaining Disagreements with Asymptotic Predictions
 
 1. **Higher Empirical Break-Even `Q` vs Theoretical `Q*`:** Comparing theoretical `Q*` (Section 5.1) against empirical break-even `Q` (Section 6.1) across `V`: at `V = 20`, `18.51 / 16.10` vs `21.4 / 20.3`; at `V = 50`, `88.59 / 33.46` vs `87.8 / 66.7`; at `V = 100`, `301.03 / 58.45` vs `519.2 / 140.9`; and at `V = 200`, `1046.59 / 103.11` vs `1386.9 / 121.0`. The empirical break-even `Q` is consistently larger (with `V = 50` sparse essentially tied within timer noise), which explains why Dijkstra still wins at `Q = 100` on `V = 100` dense (`38.61 ms` vs `54.37 ms`) and `V = 200` dense (`147.22 ms` vs `510.45 ms`) even though `100 > Q*` at `V = 100`. This occurs because CPython's `heapq` executes heap operations in compiled C (`_heapq`), giving Dijkstra a much smaller per-operation constant factor `c_D` than Floyd's `V^3` pure-Python bytecode loop iterations (`c_F >> c_D`).
-2. **Density Dependence in Floyd Preprocessing:** Although asymptotic Floyd is $\Theta(V^3)$ independent of `E`, at `V = 200` sparse Floyd takes `299.86 ms` while dense Floyd takes `474.53 ms`. In sparse graphs, `dist[i][k]` remains `inf` during early `k` rounds, triggering `if math.isinf(dik): continue` and skipping many inner `j` iterations and `next_hop` updates.
+2. **Density Dependence and Timing Noise in Floyd Preprocessing:** Although asymptotic Floyd is $\Theta(V^3)$ independent of `E`, empirical preprocessing times vary between sparse and dense graphs (`299.86 ms` vs `474.53 ms` at `V = 200`). This gap comes from the `if math.isinf(dik): continue` skip during early `k` rounds (before paths propagate across the graph) and from how many inner relaxations (`candidate < dist_i[j]`) succeed and trigger `dist` and `next_hop` writes; at `V = 100`, sparse and dense timings are nearly identical (`54.46 ms` vs `53.11 ms`), indicating that part of the observed variation across runs is timing noise.
 3. **Graph Scale Sensitivity at `V = 20`:** At `V = 20`, single-query Dijkstra takes ~`20 microseconds`, where Python function-call overhead masks the small edge difference (`E = 80` vs `E = 95`).
 
 ![Theoretical proxy crossover vs empirical runtime crossover](../results/plots/proxy_vs_empirical.png)
@@ -261,7 +261,7 @@ Additionally, running `python3 -m ambulance_routing.cli demo` on the `V = 20` sy
 
 ![Dynamic update runtime trade-off](../results/plots/dynamic_update_tradeoff.png)
 
-**Trade-Off Analysis:** Two-leg dispatch evaluates all 3 stations plus 1 incident source (`4` Dijkstra calls, `O((V + E) log V)`), taking `1.23 - 9.90 ms` at `V = 200`. Recomputing Floyd-Warshall's `O(V^3)` table takes `270.22 - 683.49 ms` (`52x to 242x` slower). Unless hundreds of varied-source calls arrive before the next road update, Floyd's table is invalidated before its preprocessing cost can be amortized.
+**Trade-Off Analysis:** Two-leg dispatch currently evaluates each of the 3 stations individually plus 1 search from the incident (`4` Dijkstra calls total, `O((V + E) log V)`), taking `1.23 - 9.90 ms` at `V = 200`. Running a single Dijkstra on the reversed graph from the incident would find the nearest station in one pass (`2` calls total instead of `4`); thus the current implementation is a conservative baseline that makes Dijkstra slower than necessary, meaning Dijkstra's true advantage over Floyd can only grow. Recomputing Floyd-Warshall's `O(V^3)` table takes `270.22 - 683.49 ms` (`52x to 242x` slower). Unless hundreds of varied-source calls arrive before the next road update, Floyd's table is invalidated before its preprocessing cost can be amortized.
 
 ---
 
@@ -282,9 +282,10 @@ Additionally, running `python3 -m ambulance_routing.cli demo` on the `V = 20` sy
 
 ### 8.3 Future Improvements
 
-1. Integrate OpenStreetMap road networks and real-time traffic feed adapters for city-scale validation.
-2. Add goal-directed A* search (using geographic Euclidean/Haversine heuristics) and Contraction Hierarchies to accelerate single-pair dispatch on `V > 10^4` graphs.
-3. Support ambulance fleet availability and multi-unit dispatch queueing.
+1. Replace the per-station forward Dijkstra loop (3 station calls + 1 incident call = 4 calls) with a single reverse-graph Dijkstra from the incident (reducing dispatch from 4 calls to 2 calls total).
+2. Integrate OpenStreetMap road networks and real-time traffic feed adapters for city-scale validation.
+3. Add goal-directed A* search (using geographic Euclidean/Haversine heuristics) and Contraction Hierarchies to accelerate single-pair dispatch on `V > 10^4` graphs.
+4. Support ambulance fleet availability and multi-unit dispatch queueing.
 
 ---
 
