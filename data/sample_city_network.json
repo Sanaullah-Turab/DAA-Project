@@ -1,0 +1,507 @@
+{
+  "num_vertices": 20,
+  "nodes": [
+    {
+      "id": 0,
+      "name": "Station-1",
+      "role": "station"
+    },
+    {
+      "id": 1,
+      "name": "Station-2",
+      "role": "station"
+    },
+    {
+      "id": 2,
+      "name": "Station-3",
+      "role": "station"
+    },
+    {
+      "id": 3,
+      "name": "Hospital-1",
+      "role": "hospital"
+    },
+    {
+      "id": 4,
+      "name": "Hospital-2",
+      "role": "hospital"
+    },
+    {
+      "id": 5,
+      "name": "Incident-1",
+      "role": "incident"
+    },
+    {
+      "id": 6,
+      "name": "Incident-2",
+      "role": "incident"
+    },
+    {
+      "id": 7,
+      "name": "Incident-3",
+      "role": "incident"
+    },
+    {
+      "id": 8,
+      "name": "Incident-4",
+      "role": "incident"
+    },
+    {
+      "id": 9,
+      "name": "Intersection-9",
+      "role": "intersection"
+    },
+    {
+      "id": 10,
+      "name": "Intersection-10",
+      "role": "intersection"
+    },
+    {
+      "id": 11,
+      "name": "Intersection-11",
+      "role": "intersection"
+    },
+    {
+      "id": 12,
+      "name": "Intersection-12",
+      "role": "intersection"
+    },
+    {
+      "id": 13,
+      "name": "Intersection-13",
+      "role": "intersection"
+    },
+    {
+      "id": 14,
+      "name": "Intersection-14",
+      "role": "intersection"
+    },
+    {
+      "id": 15,
+      "name": "Intersection-15",
+      "role": "intersection"
+    },
+    {
+      "id": 16,
+      "name": "Intersection-16",
+      "role": "intersection"
+    },
+    {
+      "id": 17,
+      "name": "Intersection-17",
+      "role": "intersection"
+    },
+    {
+      "id": 18,
+      "name": "Intersection-18",
+      "role": "intersection"
+    },
+    {
+      "id": 19,
+      "name": "Intersection-19",
+      "role": "intersection"
+    }
+  ],
+  "edges": [
+    {
+      "u": 0,
+      "v": 2,
+      "weight": 23.89
+    },
+    {
+      "u": 0,
+      "v": 3,
+      "weight": 2.04
+    },
+    {
+      "u": 0,
+      "v": 6,
+      "weight": 17.33
+    },
+    {
+      "u": 0,
+      "v": 10,
+      "weight": 3.68
+    },
+    {
+      "u": 0,
+      "v": 17,
+      "weight": 20.32
+    },
+    {
+      "u": 1,
+      "v": 10,
+      "weight": 6.5
+    },
+    {
+      "u": 1,
+      "v": 11,
+      "weight": 19.32
+    },
+    {
+      "u": 2,
+      "v": 3,
+      "weight": 3.06
+    },
+    {
+      "u": 2,
+      "v": 9,
+      "weight": 19.14
+    },
+    {
+      "u": 2,
+      "v": 16,
+      "weight": 10.12
+    },
+    {
+      "u": 2,
+      "v": 19,
+      "weight": 4.67
+    },
+    {
+      "u": 3,
+      "v": 1,
+      "weight": 17.36
+    },
+    {
+      "u": 3,
+      "v": 7,
+      "weight": 24.35
+    },
+    {
+      "u": 3,
+      "v": 9,
+      "weight": 16.83
+    },
+    {
+      "u": 3,
+      "v": 14,
+      "weight": 13.23
+    },
+    {
+      "u": 3,
+      "v": 19,
+      "weight": 12.03
+    },
+    {
+      "u": 4,
+      "v": 6,
+      "weight": 20.01
+    },
+    {
+      "u": 4,
+      "v": 7,
+      "weight": 13.95
+    },
+    {
+      "u": 4,
+      "v": 8,
+      "weight": 9.88
+    },
+    {
+      "u": 4,
+      "v": 9,
+      "weight": 11.07
+    },
+    {
+      "u": 4,
+      "v": 12,
+      "weight": 13.82
+    },
+    {
+      "u": 5,
+      "v": 7,
+      "weight": 4.67
+    },
+    {
+      "u": 5,
+      "v": 13,
+      "weight": 17.08
+    },
+    {
+      "u": 5,
+      "v": 14,
+      "weight": 18.18
+    },
+    {
+      "u": 5,
+      "v": 18,
+      "weight": 17.43
+    },
+    {
+      "u": 6,
+      "v": 5,
+      "weight": 21.8
+    },
+    {
+      "u": 6,
+      "v": 10,
+      "weight": 22.07
+    },
+    {
+      "u": 6,
+      "v": 12,
+      "weight": 4.83
+    },
+    {
+      "u": 7,
+      "v": 2,
+      "weight": 4.35
+    },
+    {
+      "u": 7,
+      "v": 8,
+      "weight": 9.25
+    },
+    {
+      "u": 7,
+      "v": 16,
+      "weight": 24.65
+    },
+    {
+      "u": 7,
+      "v": 18,
+      "weight": 20.91
+    },
+    {
+      "u": 8,
+      "v": 0,
+      "weight": 7.35
+    },
+    {
+      "u": 8,
+      "v": 5,
+      "weight": 6.75
+    },
+    {
+      "u": 8,
+      "v": 10,
+      "weight": 6.1
+    },
+    {
+      "u": 9,
+      "v": 13,
+      "weight": 11.78
+    },
+    {
+      "u": 9,
+      "v": 15,
+      "weight": 14.86
+    },
+    {
+      "u": 10,
+      "v": 1,
+      "weight": 6.17
+    },
+    {
+      "u": 10,
+      "v": 3,
+      "weight": 2.89
+    },
+    {
+      "u": 10,
+      "v": 4,
+      "weight": 7.67
+    },
+    {
+      "u": 10,
+      "v": 7,
+      "weight": 10.16
+    },
+    {
+      "u": 10,
+      "v": 16,
+      "weight": 7.43
+    },
+    {
+      "u": 11,
+      "v": 2,
+      "weight": 3.45
+    },
+    {
+      "u": 11,
+      "v": 7,
+      "weight": 15.31
+    },
+    {
+      "u": 11,
+      "v": 14,
+      "weight": 4.8
+    },
+    {
+      "u": 12,
+      "v": 8,
+      "weight": 10.11
+    },
+    {
+      "u": 12,
+      "v": 11,
+      "weight": 13.7
+    },
+    {
+      "u": 12,
+      "v": 17,
+      "weight": 11.14
+    },
+    {
+      "u": 13,
+      "v": 1,
+      "weight": 20.58
+    },
+    {
+      "u": 13,
+      "v": 8,
+      "weight": 10.5
+    },
+    {
+      "u": 13,
+      "v": 9,
+      "weight": 19.29
+    },
+    {
+      "u": 13,
+      "v": 12,
+      "weight": 22.9
+    },
+    {
+      "u": 13,
+      "v": 15,
+      "weight": 7.68
+    },
+    {
+      "u": 14,
+      "v": 4,
+      "weight": 17.83
+    },
+    {
+      "u": 14,
+      "v": 5,
+      "weight": 23.04
+    },
+    {
+      "u": 14,
+      "v": 6,
+      "weight": 19.38
+    },
+    {
+      "u": 14,
+      "v": 8,
+      "weight": 19.02
+    },
+    {
+      "u": 14,
+      "v": 16,
+      "weight": 4.96
+    },
+    {
+      "u": 14,
+      "v": 18,
+      "weight": 21.66
+    },
+    {
+      "u": 15,
+      "v": 2,
+      "weight": 13.94
+    },
+    {
+      "u": 15,
+      "v": 5,
+      "weight": 22.03
+    },
+    {
+      "u": 15,
+      "v": 13,
+      "weight": 10.59
+    },
+    {
+      "u": 15,
+      "v": 14,
+      "weight": 11.28
+    },
+    {
+      "u": 15,
+      "v": 18,
+      "weight": 21.86
+    },
+    {
+      "u": 16,
+      "v": 2,
+      "weight": 8.78
+    },
+    {
+      "u": 16,
+      "v": 7,
+      "weight": 9.62
+    },
+    {
+      "u": 16,
+      "v": 12,
+      "weight": 22.25
+    },
+    {
+      "u": 16,
+      "v": 17,
+      "weight": 8.16
+    },
+    {
+      "u": 17,
+      "v": 2,
+      "weight": 21.02
+    },
+    {
+      "u": 17,
+      "v": 4,
+      "weight": 17.52
+    },
+    {
+      "u": 17,
+      "v": 5,
+      "weight": 9.16
+    },
+    {
+      "u": 17,
+      "v": 6,
+      "weight": 12.01
+    },
+    {
+      "u": 17,
+      "v": 8,
+      "weight": 2.71
+    },
+    {
+      "u": 17,
+      "v": 10,
+      "weight": 7.67
+    },
+    {
+      "u": 17,
+      "v": 15,
+      "weight": 6.47
+    },
+    {
+      "u": 18,
+      "v": 6,
+      "weight": 19.21
+    },
+    {
+      "u": 18,
+      "v": 17,
+      "weight": 23.48
+    },
+    {
+      "u": 18,
+      "v": 19,
+      "weight": 2.67
+    },
+    {
+      "u": 19,
+      "v": 5,
+      "weight": 14.47
+    },
+    {
+      "u": 19,
+      "v": 7,
+      "weight": 7.32
+    }
+  ]
+}
