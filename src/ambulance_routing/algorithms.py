@@ -45,6 +45,9 @@ class FloydResult:
 
     def query_distance(self, source: int, target: int) -> float:
         """Return precomputed shortest travel time in O(1) time."""
+        n = len(self.distances)
+        if not (0 <= source < n and 0 <= target < n):
+            raise ValueError("Source or target vertex out of range.")
         return self.distances[source][target]
 
     def reconstruct_path(self, source: int, target: int) -> list[int] | None:
@@ -93,8 +96,8 @@ def dijkstra_sssp(
         if target is not None and u == target:
             break
         for v, weight in adj_list[u]:
-            if weight < 0.0:
-                raise ValueError(f"Dijkstra requires nonnegative edge weights, got {weight}.")
+            if not math.isfinite(weight) or weight < 0.0:
+                raise ValueError(f"Dijkstra requires finite nonnegative edge weights, got {weight}.")
             candidate = current_dist + weight
             if candidate < dist[v]:
                 dist[v] = candidate
@@ -107,11 +110,15 @@ def dijkstra_sssp(
 def floyd_warshall(adj_matrix: list[list[float]]) -> FloydResult:
     """Compute all-pairs shortest paths via Floyd-Warshall dynamic programming."""
     n = len(adj_matrix)
+    if any(len(row) != n for row in adj_matrix):
+        raise ValueError("Adjacency matrix must be square (V x V).")
     dist = [row[:] for row in adj_matrix]
     next_hop: list[list[int | None]] = [[None] * n for _ in range(n)]
 
     for i in range(n):
         for j in range(n):
+            if math.isnan(dist[i][j]):
+                raise ValueError(f"Edge ({i}, {j}) weight cannot be NaN.")
             if i == j:
                 dist[i][j] = 0.0
                 next_hop[i][j] = i
