@@ -24,6 +24,7 @@ from ambulance_routing.graph import (
     generate_unreachable_scenario,
 )
 from ambulance_routing.plots import generate_all_plots
+from ambulance_routing.ui import serve_ui
 
 
 def export_csv_tables(data: BenchmarkReportData, results_dir: Path) -> None:
@@ -196,11 +197,29 @@ def main() -> None:
     )
     bench_cmd.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed")
 
+    ui_cmd = sub.add_parser("ui", help="Launch local web UI for interactive demo")
+    ui_cmd.add_argument("--host", type=str, default="127.0.0.1", help="Bind host")
+    ui_cmd.add_argument("--port", type=int, default=8050, help="Bind port")
+    ui_cmd.add_argument(
+        "--results-dir",
+        type=Path,
+        default=Path("results"),
+        help="Directory containing benchmark CSVs and plots",
+    )
+    ui_cmd.add_argument("--open", action="store_true", help="Open UI in default browser")
+
     args = parser.parse_args()
     if args.command == "demo":
         run_demo(args.network)
     elif args.command == "benchmark":
         run_benchmark_cli(args.results_dir, args.seed)
+    elif args.command == "ui":
+        serve_ui(
+            host=args.host,
+            port=args.port,
+            results_dir=args.results_dir,
+            open_browser=args.open,
+        )
 
 
 if __name__ == "__main__":
