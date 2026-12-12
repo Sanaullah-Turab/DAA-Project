@@ -19,6 +19,7 @@ Time-complexity analysis and empirical evaluation of **heap-based Dijkstra** (gr
 - `scripts/generate_report_assets.py`: Reproducible runner generating `data/` JSON networks, CSV/JSON results, and PNG plots.
 - `tests/`: Unit and integration test suite (`test_graph.py`, `test_algorithms.py`, `test_dispatch.py`, `test_complexity.py`, `test_city_demo.py`, `test_ui.py`).
 - `docs/PSEUDOCODE.md`: Formal pseudocode for Dijkstra, Floyd-Warshall, and dispatch routing.
+- `docs/VIVA_NOTES.md`: Concise viva Q and A reference grounded in the codebase and benchmark data.
 - `docs/REPORT.md` & `docs/DAA_CCP_Report.pdf`: Complete CCP report covering CLOs 1-3, mathematical derivations, completed tables, Lahore demo figures, and workload recommendations.
 
 ## Quick Start

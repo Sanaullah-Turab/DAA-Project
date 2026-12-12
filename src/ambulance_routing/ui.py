@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import urlparse
 import webbrowser
 
-from ambulance_routing.algorithms import FloydResult, dijkstra_sssp, floyd_warshall
+from ambulance_routing.algorithms import DijkstraResult, FloydResult, dijkstra_sssp, floyd_warshall
 from ambulance_routing.city_demo import build_lahore_demo_network
 from ambulance_routing.complexity import PROXY_DISCLAIMER, compute_proxy_table
 from ambulance_routing.dispatch import (
@@ -47,6 +47,30 @@ def _ensure_positions(network: RoadNetwork) -> dict[int, tuple[float, float]]:
             round(cy + ry * math.sin(angle), 1),
         )
     return positions
+
+
+def _settle_order_rows(network: RoadNetwork, res: DijkstraResult) -> list[dict[str, Any]]:
+    reachable = [
+        (dist, 0 if vid == res.source else 1, vid)
+        for vid, dist in enumerate(res.distances)
+        if not math.isinf(dist)
+    ]
+    reachable.sort()
+    rows: list[dict[str, Any]] = []
+    for step, (dist, _, vid) in enumerate(reachable, start=1):
+        parent_id = res.parents[vid]
+        rows.append({
+            "step": step,
+            "node_id": vid,
+            "node": f"{vid}: {network.node_names[vid]}",
+            "time_min": round(dist, 2),
+            "reached_from": (
+                "Source"
+                if parent_id is None
+                else f"{parent_id}: {network.node_names[parent_id]}"
+            ),
+        })
+    return rows
 
 
 def _plan_to_dict(network: RoadNetwork, plan: DispatchPlan) -> dict[str, Any]:
@@ -184,8 +208,10 @@ class DemoSessionState:
 
             adj = self.network.to_adjacency_list()
             station_candidates = []
+            station_results: dict[int, DijkstraResult] = {}
             for s in self.network.stations:
-                res = dijkstra_sssp(adj, s, target=incident)
+                res = dijkstra_sssp(adj, s)
+                station_results[s] = res
                 dist_val = res.distances[incident]
                 station_candidates.append({
                     "id": s,
@@ -203,12 +229,30 @@ class DemoSessionState:
                     "minutes": None if math.isinf(dist_val) else round(dist_val, 2),
                 })
 
+            from_station_settle = (
+                _settle_order_rows(
+                    self.network,
+                    station_results.get(d_plan.station) or dijkstra_sssp(adj, d_plan.station),
+                )
+                if d_plan.station is not None
+                else []
+            )
+            from_incident_settle = (
+                _settle_order_rows(self.network, from_inc)
+                if require_hospital and d_plan.station is not None
+                else []
+            )
+
             return {
                 "dijkstra": _plan_to_dict(self.network, d_plan),
                 "floyd": _plan_to_dict(self.network, f_plan),
                 "floyd_prep_ms": round(self.last_floyd_prep_ms, 4),
                 "station_candidates": station_candidates,
                 "hospital_candidates": hospital_candidates,
+                "settle_order": {
+                    "from_station": from_station_settle,
+                    "from_incident": from_incident_settle,
+                },
             }
 
     def apply_update(
@@ -656,6 +700,20 @@ UI_HTML = """<!DOCTYPE html>
               <div id="hospital-bars"></div>
             </div>
           </div>
+
+          <div class="card">
+            <h2>How Dijkstra Settled Nodes</h2>
+            <div class="bars-grid">
+              <div>
+                <h3 style="margin:0 0 8px;font-size:0.84rem;color:#334155;">From Dispatch Station</h3>
+                <div class="table-scroll" id="settle-station-wrap"></div>
+              </div>
+              <div>
+                <h3 style="margin:0 0 8px;font-size:0.84rem;color:#334155;">From Incident</h3>
+                <div class="table-scroll" id="settle-incident-wrap"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -665,6 +723,7 @@ UI_HTML = """<!DOCTYPE html>
         <div class="card">
           <h2>Live Floyd-Warshall All-Pairs Shortest Travel Time Matrix (Minutes)</h2>
           <p style="font-size:0.83rem;color:#475569;margin-top:0;">
+            INF means no directed road path exists from the row node to the column node.
             Updates automatically after congestion or road-closure recomputation. Highlighted cells indicate the active dispatch legs.
           </p>
           <div class="table-scroll" id="floyd-matrix-container"></div>
@@ -872,6 +931,21 @@ UI_HTML = """<!DOCTYPE html>
 
       renderBars("station-bars", lastDispatch.station_candidates, lastDispatch.dijkstra.station, "#d97706");
       renderBars("hospital-bars", lastDispatch.hospital_candidates, lastDispatch.dijkstra.hospital, "#059669");
+      renderSettleTable("settle-station-wrap", lastDispatch.settle_order?.from_station || []);
+      renderSettleTable("settle-incident-wrap", lastDispatch.settle_order?.from_incident || []);
+    }
+
+    function renderSettleTable(elId, rows) {
+      if (!rows.length) {
+        document.getElementById(elId).innerHTML = "<div style='padding:10px;font-size:0.82rem;color:#64748b;'>No settled nodes for this search.</div>";
+        return;
+      }
+      let html = "<table><thead><tr><th>Step</th><th class='left'>Node</th><th>Time (min)</th><th class='left'>Reached from</th></tr></thead><tbody>";
+      rows.forEach(r => {
+        html += `<tr><td>${r.step}</td><td class='left'>${r.node}</td><td>${r.time_min}</td><td class='left'>${r.reached_from}</td></tr>`;
+      });
+      html += "</tbody></table>";
+      document.getElementById(elId).innerHTML = html;
     }
 
     function renderBars(elId, rows, chosenId, activeColor) {

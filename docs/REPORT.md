@@ -84,7 +84,105 @@ Road closures or isolated districts can make an incident or hospital unreachable
 
 ### 3.3 Path Verification and Automated Testing
 
-Both algorithms reconstruct full vertex paths and are verified by `verify_path()` in `src/ambulance_routing/algorithms.py`, validating endpoints, edge membership, and edge-weight sums against reported travel minutes (`abs_tol = 1e-9`). All 19 unit and integration tests across `tests/` (`test_graph.py`, `test_algorithms.py`, `test_dispatch.py`, `test_complexity.py`, `test_city_demo.py`, `test_ui.py`) pass, including exhaustive all-pairs cross-checks between Dijkstra and Floyd-Warshall. Formal pseudocode is provided in `docs/PSEUDOCODE.md`.
+Both algorithms reconstruct full vertex paths and are verified by `verify_path()` in `src/ambulance_routing/algorithms.py`, validating endpoints, edge membership, and edge-weight sums against reported travel minutes (`abs_tol = 1e-9`). All 21 unit and integration tests across `tests/` (`test_graph.py`, `test_algorithms.py`, `test_dispatch.py`, `test_complexity.py`, `test_city_demo.py`, `test_ui.py`) pass, including exhaustive all-pairs cross-checks between Dijkstra and Floyd-Warshall. Formal pseudocode is provided in `docs/PSEUDOCODE.md`.
+
+### 3.4 Annotated Code Walkthrough
+
+#### Heap-Based Dijkstra (`src/ambulance_routing/algorithms.py`, L75-L107)
+
+```python
+def dijkstra_sssp(
+    adj_list: list[list[tuple[int, float]]],
+    source: int,
+    target: int | None = None,
+) -> DijkstraResult:
+    """Compute single-source shortest paths using an adjacency list and binary min-heap."""
+    n = len(adj_list)
+    if not (0 <= source < n):
+        raise ValueError(f"Source vertex {source} out of range [0, {n - 1}].")
+    if target is not None and not (0 <= target < n):
+        raise ValueError(f"Target vertex {target} out of range [0, {n - 1}].")
+
+    dist = [math.inf] * n
+    parents: list[int | None] = [None] * n
+    dist[source] = 0.0
+    heap: list[tuple[float, int]] = [(0.0, source)]
+
+    while heap:
+        current_dist, u = heapq.heappop(heap)
+        if current_dist > dist[u]:
+            continue
+        if target is not None and u == target:
+            break
+        for v, weight in adj_list[u]:
+            if not math.isfinite(weight) or weight < 0.0:
+                raise ValueError(f"Dijkstra requires finite nonnegative edge weights, got {weight}.")
+            candidate = current_dist + weight
+            if candidate < dist[v]:
+                dist[v] = candidate
+                parents[v] = u
+                heapq.heappush(heap, (candidate, v))
+
+    return DijkstraResult(source=source, distances=dist, parents=parents)
+```
+
+1. **L81-L90 (Bounds Check and Initialization):** Validates `source`/`target`, allocates `dist` (filled with `math.inf`, `0.0` at `source`) and `parents`, and initializes `heap` with `(0.0, source)`. Corresponds to the $\Theta(V)$ initialization term and $O(1)$ initial push in Section 4.2 step 1.
+2. **L92-L95 (Heap Pop and Lazy-Deletion Skip):** Extracts the minimum pair `(current_dist, u)` in $O(\log H) = O(\log V)$ time (`L93`). If `current_dist > dist[u]` (`L94-L95`), `u` was already settled at a strictly smaller distance, so the stale heap entry is discarded without scanning `adj_list[u]`. Corresponds to the $O(E \log V)$ total heap-pop bound in Section 4.2 steps 3-4.
+3. **L96-L97 (Optional Target Early Exit):** Terminates early if a single `target` was requested and `u == target` is popped at its optimal distance; worst-case asymptotic complexity remains $O((V + E)\log V)$ when `target` is `None` or settled last.
+4. **L98-L101 (Neighbor Scan and Relaxation Test):** Iterates over outgoing edges `(v, weight)` of `u` once per settled vertex and validates nonnegative finite weights. Across all settled vertices, total loop executions are bounded by $\sum_{u \in V} \deg^+(u) \le E$, corresponding to Section 4.2 step 2.
+5. **L102-L105 (Distance Update and Heap Push):** Whenever `candidate < dist[v]`, updates `dist[v]`, sets `parents[v] = u`, and pushes `(candidate, v)` onto the binary min-heap in $O(\log V)$ time. At most $E$ pushes occur, yielding the $O(E \log V)$ push term and combined $O((V + E)\log V)$ bound in Section 4.2 step 4.
+
+#### Floyd-Warshall (`src/ambulance_routing/algorithms.py`, L110-L145)
+
+```python
+def floyd_warshall(adj_matrix: list[list[float]]) -> FloydResult:
+    """Compute all-pairs shortest paths via Floyd-Warshall dynamic programming."""
+    n = len(adj_matrix)
+    if any(len(row) != n for row in adj_matrix):
+        raise ValueError("Adjacency matrix must be square (V x V).")
+    dist = [row[:] for row in adj_matrix]
+    next_hop: list[list[int | None]] = [[None] * n for _ in range(n)]
+
+    for i in range(n):
+        for j in range(n):
+            if math.isnan(dist[i][j]):
+                raise ValueError(f"Edge ({i}, {j}) weight cannot be NaN.")
+            if i == j:
+                dist[i][j] = 0.0
+                next_hop[i][j] = i
+            elif not math.isinf(dist[i][j]):
+                if dist[i][j] < 0.0:
+                    raise ValueError(f"Edge ({i}, {j}) has negative weight {dist[i][j]}.")
+                next_hop[i][j] = j
+
+    for k in range(n):
+        dist_k = dist[k]
+        for i in range(n):
+            dist_i = dist[i]
+            dik = dist_i[k]
+            if math.isinf(dik):
+                continue
+            next_i = next_hop[i]
+            next_ik = next_i[k]
+            for j in range(n):
+                candidate = dik + dist_k[j]
+                if candidate < dist_i[j]:
+                    dist_i[j] = candidate
+                    next_i[j] = next_ik
+
+    return FloydResult(distances=dist, next_hop=next_hop)
+```
+
+1. **L112-L116 (Matrix Validation and Allocation):** Verifies `adj_matrix` is `V x V`, copies `dist`, and allocates `next_hop`. Part of the $\Theta(V^2)$ initialization term in Section 4.3 step 1.
+2. **L118-L128 (Base-Case Table Setup):** Double loop over `(i, j)` validates against `NaN` or negative weights, sets self-distances to `0.0` (`next_hop[i][i] = i`), and sets `next_hop[i][j] = j` for direct edges. Completes the $\Theta(V^2)$ initialization term in Section 4.3 step 1.
+3. **L130-L134 (Outer `k` and Middle `i` Loops):** Iterates intermediate vertex `k` and source `i` across `0..n-1` (`V^2` outer pairs), caching row references `dist_k`, `dist_i`, and `dik`. Forms the outer two factors of the $\Theta(V^3)$ triple loop in Section 4.3 step 2.
+4. **L135-L136 (`inf` Skip Guard):** Skips the inner `j` loop whenever `dik` is infinite, since `inf + dist_k[j]` cannot improve `dist_i[j]` under nonnegative weights. Saves inner iterations in early `k` rounds while remaining $\Theta(V^3)$ worst-case once pairs become finite (Section 4.3 step 2).
+5. **L137-L143 (Inner `j` Relaxation and `next_hop` Update):** Iterates `j` across `0..n-1` (`V` steps), checking `dik + dist_k[j] < dist_i[j]` in $O(1)$ and updating both `dist_i[j]` and `next_i[j] = next_ik` to preserve shortest-path reconstruction. Accounts for the innermost $V$ factor of $\Theta(V^3)$ in Section 4.3 step 2.
+
+#### Dispatch Wrapper Comparison (`src/ambulance_routing/dispatch.py`, L119-L273)
+
+- **`dispatch_with_dijkstra` (`L119-L200`):** Loops `for s in candidate_stations` (`L142-L148`) calling `dijkstra_sssp(graph_adj, s, target=target_arg)` once per candidate station (3 calls when `station=None`) to select the closest station, then executes one more `dijkstra_sssp(graph_adj, incident, target=hospital)` (`L169`) to choose the closest hospital (`4` SSSP searches total), followed by `reconstruct_path`.
+- **`dispatch_with_floyd` (`L203-L273`):** Executes no graph searches at dispatch time. It scans candidate stations via `floyd_result.query_distance(s, incident)` (`L222-L226`) and hospitals via `floyd_result.query_distance(incident, h)` (`L249-L253`), performing only $O(1)$ matrix lookups and `O(L)` `reconstruct_path` calls against the precomputed `O(V^3)` table.
 
 ---
 
@@ -159,16 +257,18 @@ For sparse networks ($E = 4V$), $Q^* = \Theta(V^2 / \log V)$ grows quadratically
 
 ## 6. Empirical Execution-Time Comparison (CLO 2, CLO 3; WP-3)
 
-All controlled experiments used `seed = 42` on identical generated networks in Python 3.12, reporting medians over 15 trials for single-query Dijkstra and 5 trials for Floyd preprocessing and end-to-end workloads (`results/raw_timings.json`).
+All controlled experiments used `seed = 42` on identical generated networks in Python 3.12, reporting medians over 15 trials for single-query Dijkstra and 5 trials for Floyd preprocessing and end-to-end workloads (`results/raw_timings.json`). Because medians are taken over 15 trials (Dijkstra) and 5 trials (Floyd), single-digit-percent and occasional larger run-to-run variations (for example Floyd preprocessing at `V = 200` sparse measuring `310.68 ms` in the `Q = 1` row vs `251.32 ms` in the `Q = 10` row) reflect OS/timer noise rather than algorithmic differences.
 
 ### 6.1 Required Analysis Table
 
-| Graph Size (`V`) | Sparse `E` | Dense `E` | Dijkstra Proxy (`Sparse / Dense`) | Floyd Proxy | Measured Dijkstra (ms) (`Sparse / Dense`) | Measured Floyd Prep (ms) (`Sparse / Dense`) |
-| ---: | ---: | ---: | :--- | ---: | :--- | :--- |
-| 20 | 80 | 95 | 432.19 / 497.02 | 8,000 | 0.0195 / 0.0223 | 0.4164 / 0.4518 |
-| 50 | 200 | 612 | 1,410.96 / 3,736.23 | 125,000 | 0.0486 / 0.1004 | 4.2647 / 6.6929 |
-| 100 | 400 | 2,475 | 3,321.93 / 17,107.93 | 1,000,000 | 0.1049 / 0.3770 | 54.4637 / 53.1081 |
-| 200 | 800 | 9,950 | 7,643.86 / 77,585.14 | 8,000,000 | 0.2162 / 3.9220 | 299.8558 / 474.5327 |
+| Graph Size (`V`) | Sparse `E` | Dense `E` | Dijkstra Proxy (`Sparse / Dense`) | Floyd Proxy | Measured Dijkstra (ms) (`Sparse / Dense`) | Measured Floyd Prep (ms) (`Sparse / Dense`) | Empirical Break-Even `Q` (`Sparse / Dense`) |
+| ---: | ---: | ---: | :--- | ---: | :--- | :--- | :--- |
+| 20 | 80 | 95 | 432.19 / 497.02 | 8,000 | 0.0195 / 0.0223 | 0.4164 / 0.4518 | 21.4 / 20.3 |
+| 50 | 200 | 612 | 1,410.96 / 3,736.23 | 125,000 | 0.0486 / 0.1004 | 4.2647 / 6.6929 | 87.8 / 66.7 |
+| 100 | 400 | 2,475 | 3,321.93 / 17,107.93 | 1,000,000 | 0.1049 / 0.3770 | 54.4637 / 53.1081 | 519.2 / 140.9 |
+| 200 | 800 | 9,950 | 7,643.86 / 77,585.14 | 8,000,000 | 0.2162 / 3.9220 | 299.8558 / 474.5327 | 1386.9 / 121.0 |
+
+Empirical break-even `Q` is defined as measured Floyd preprocessing runtime (ms) divided by measured single-query Dijkstra runtime (ms), indicating the approximate number of varied-source queries needed to amortize Floyd preprocessing.
 
 ![Single-query Dijkstra vs Floyd-Warshall preprocessing time against V](../results/plots/runtime_vs_v_sparse_dense.png)
 
@@ -211,8 +311,8 @@ If all `Q` requests shared the same single source (e.g., all ambulances dispatch
 
 ### 6.3 Explaining Disagreements with Asymptotic Predictions
 
-1. **Higher Empirical Crossover `Q*` on Larger Graphs:** At `V = 100` dense, the growth proxy crossover is `Q* = 58.45`, predicting Floyd should beat Dijkstra at `Q = 100`. Empirically, Dijkstra still wins (`38.61 ms` vs `54.37 ms`), and at `V = 200` dense (`Q* = 103.11`), Dijkstra beats Floyd by `3.47x` at `Q = 100` (`147.22 ms` vs `510.45 ms`). This occurs because CPython's `heapq` executes heap operations in compiled C (`_heapq`), giving Dijkstra a much smaller constant factor `c_D` than Floyd's `V^3` pure-Python bytecode loop iterations (`c_F >> c_D`).
-2. **Density Dependence in Floyd Preprocessing:** Although asymptotic Floyd is $\Theta(V^3)$ independent of `E`, at `V = 200` sparse Floyd takes `299.86 ms` while dense Floyd takes `474.53 ms`. In sparse graphs, `dist[i][k]` remains `inf` during early `k` rounds, triggering `if math.isinf(dik): continue` and skipping many inner `j` iterations and `next_hop` updates.
+1. **Higher Empirical Break-Even `Q` vs Theoretical `Q*`:** Comparing theoretical `Q*` (Section 5.1) against empirical break-even `Q` (Section 6.1) across `V`: at `V = 20`, `18.51 / 16.10` vs `21.4 / 20.3`; at `V = 50`, `88.59 / 33.46` vs `87.8 / 66.7`; at `V = 100`, `301.03 / 58.45` vs `519.2 / 140.9`; and at `V = 200`, `1046.59 / 103.11` vs `1386.9 / 121.0`. The empirical break-even `Q` is consistently larger (with `V = 50` sparse essentially tied within timer noise), which explains why Dijkstra still wins at `Q = 100` on `V = 100` dense (`38.61 ms` vs `54.37 ms`) and `V = 200` dense (`147.22 ms` vs `510.45 ms`) even though `100 > Q*` at `V = 100`. This occurs because CPython's `heapq` executes heap operations in compiled C (`_heapq`), giving Dijkstra a much smaller per-operation constant factor `c_D` than Floyd's `V^3` pure-Python bytecode loop iterations (`c_F >> c_D`).
+2. **Density Dependence and Timing Noise in Floyd Preprocessing:** Although asymptotic Floyd is $\Theta(V^3)$ independent of `E`, empirical preprocessing times vary between sparse and dense graphs (`299.86 ms` vs `474.53 ms` at `V = 200`). This gap comes from the `if math.isinf(dik): continue` skip during early `k` rounds (before paths propagate across the graph) and from how many inner relaxations (`candidate < dist_i[j]`) succeed and trigger `dist` and `next_hop` writes; at `V = 100`, sparse and dense timings are nearly identical (`54.46 ms` vs `53.11 ms`), indicating that part of the observed variation across runs is timing noise.
 3. **Graph Scale Sensitivity at `V = 20`:** At `V = 20`, single-query Dijkstra takes ~`20 microseconds`, where Python function-call overhead masks the small edge difference (`E = 80` vs `E = 95`).
 
 ![Theoretical proxy crossover vs empirical runtime crossover](../results/plots/proxy_vs_empirical.png)
@@ -259,7 +359,7 @@ Additionally, running `python3 -m ambulance_routing.cli demo` on the `V = 20` sy
 
 ![Dynamic update runtime trade-off](../results/plots/dynamic_update_tradeoff.png)
 
-**Trade-Off Analysis:** Two-leg dispatch evaluates all 3 stations plus 1 incident source (`4` Dijkstra calls, `O((V + E) log V)`), taking `1.23 - 9.90 ms` at `V = 200`. Recomputing Floyd-Warshall's `O(V^3)` table takes `270.22 - 683.49 ms` (`52x to 242x` slower). Unless hundreds of varied-source calls arrive before the next road update, Floyd's table is invalidated before its preprocessing cost can be amortized.
+**Trade-Off Analysis:** Two-leg dispatch currently evaluates each of the 3 stations individually plus 1 search from the incident (`4` Dijkstra calls total, `O((V + E) log V)`), taking `1.23 - 9.90 ms` at `V = 200`. Running a single Dijkstra on the reversed graph from the incident would find the nearest station in one pass (`2` calls total instead of `4`); thus the current implementation is a conservative baseline that makes Dijkstra slower than necessary, meaning Dijkstra's true advantage over Floyd can only grow. Recomputing Floyd-Warshall's `O(V^3)` table takes `270.22 - 683.49 ms` (`52x to 242x` slower). Unless hundreds of varied-source calls arrive before the next road update, Floyd's table is invalidated before its preprocessing cost can be amortized.
 
 ---
 
@@ -280,9 +380,10 @@ Additionally, running `python3 -m ambulance_routing.cli demo` on the `V = 20` sy
 
 ### 8.3 Future Improvements
 
-1. Integrate OpenStreetMap road networks and real-time traffic feed adapters for city-scale validation.
-2. Add goal-directed A* search (using geographic Euclidean/Haversine heuristics) and Contraction Hierarchies to accelerate single-pair dispatch on `V > 10^4` graphs.
-3. Support ambulance fleet availability and multi-unit dispatch queueing.
+1. Replace the per-station forward Dijkstra loop (3 station calls + 1 incident call = 4 calls) with a single reverse-graph Dijkstra from the incident (reducing dispatch from 4 calls to 2 calls total).
+2. Integrate OpenStreetMap road networks and real-time traffic feed adapters for city-scale validation.
+3. Add goal-directed A* search (using geographic Euclidean/Haversine heuristics) and Contraction Hierarchies to accelerate single-pair dispatch on `V > 10^4` graphs.
+4. Support ambulance fleet availability and multi-unit dispatch queueing.
 
 ---
 

@@ -79,6 +79,33 @@ class TestDemoWebUI(unittest.TestCase):
             self._post("/api/reset", {"scenario": "nonexistent"})
         self.assertEqual(ctx.exception.code, 400)
 
+    def test_dispatch_settle_order_payload(self) -> None:
+        _, html = self._get("/")
+        self.assertIn(b"How Dijkstra Settled Nodes", html)
+        self.assertIn(
+            b"INF means no directed road path exists from the row node to the column node.",
+            html,
+        )
+
+        _, disp = self._post("/api/dispatch", {"incident": 5})
+        settle = disp["settle_order"]
+        from_stn = settle["from_station"]
+        from_inc = settle["from_incident"]
+
+        self.assertGreater(len(from_stn), 0)
+        self.assertEqual(from_stn[0]["node_id"], disp["dijkstra"]["station"])
+        self.assertEqual(from_stn[0]["time_min"], 0.0)
+        self.assertEqual(from_stn[0]["reached_from"], "Source")
+        stn_times = [row["time_min"] for row in from_stn]
+        self.assertEqual(stn_times, sorted(stn_times))
+
+        self.assertGreater(len(from_inc), 0)
+        self.assertEqual(from_inc[0]["node_id"], 5)
+        self.assertEqual(from_inc[0]["time_min"], 0.0)
+        self.assertEqual(from_inc[0]["reached_from"], "Source")
+        inc_times = [row["time_min"] for row in from_inc]
+        self.assertEqual(inc_times, sorted(inc_times))
+
 
 if __name__ == "__main__":
     unittest.main()
