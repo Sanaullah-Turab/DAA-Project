@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from ambulance_routing.benchmark import run_full_benchmarks
+from ambulance_routing.city_demo import build_lahore_demo_network, generate_demo_figures
 from ambulance_routing.cli import export_csv_tables
 from ambulance_routing.complexity import compute_proxy_table
 from ambulance_routing.graph import GraphDensity, generate_road_network
@@ -29,11 +30,14 @@ def main() -> None:
         num_incidents=4,
     )
     sample_net.save_json(data_dir / "sample_city_network.json")
+    lahore_net = build_lahore_demo_network()
+    lahore_net.save_json(data_dir / "lahore_emergency_network.json")
 
     benchmark_data = run_full_benchmarks(seed=42, dijkstra_repeats=15, floyd_repeats=5)
     benchmark_data.save_json(results_dir / "raw_timings.json")
     export_csv_tables(benchmark_data, results_dir)
     generate_all_plots(benchmark_data, plots_dir)
+    generate_demo_figures(plots_dir)
 
     proxies = {
         (r.num_vertices, r.density): r
